@@ -1,8 +1,8 @@
 <?php
-require_once __DIR__ . '/../../../Session/Session.php';
+require_once __DIR__ . '/../../Session/Session.php';
 require_role('company');
-require_once __DIR__ . '/../../../Config/db.php';
-require_once __DIR__ . '/../../../Backend/CompanyBackend.php';
+require_once __DIR__ . '/../../Config/db.php';
+require_once __DIR__ . '/../../Backend/CompanyBackend.php';
 
 $companyNotificationUser = current_user();
 $companyNotificationEmail = trim((string) ($companyNotificationUser['email'] ?? $companyNotificationUser['Email'] ?? ''));
@@ -47,9 +47,9 @@ function companyNotificationDisplayDate($value)
 function companyNotificationAction(array $item, $baseUrl)
 {
     switch (companyNotificationCategory($item['type'] ?? '')) {
-        case 'applications': return ['Applications', $baseUrl . '/Functions/Dashboards/Company/applications.php'];
-        case 'interviews': return ['View Interviews', $baseUrl . '/Functions/Dashboards/Company/interviews.php'];
-        case 'internships': return ['Manage Internships', $baseUrl . '/Functions/Dashboards/Company/internships.php'];
+        case 'applications': return ['Applications', $baseUrl . '/Functions/Company/applications.php'];
+        case 'interviews': return ['View Interviews', $baseUrl . '/Functions/Company/interviews.php'];
+        case 'internships': return ['Manage Internships', $baseUrl . '/Functions/Company/internships.php'];
         default: return null;
     }
 }
@@ -160,10 +160,10 @@ $pageTitle = 'Notifications';
     <meta name="company-notifications-endpoint" content="<?= htmlspecialchars(basename(__FILE__), ENT_QUOTES, 'UTF-8') ?>">
     <title>Notifications | SkillBridge</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
-    <link rel="stylesheet" href="../../../Assets/CSS/Company/notifications.css?v=<?= filemtime(__DIR__ . '/../../../Assets/CSS/Company/notifications.css') ?>">
+    <link rel="stylesheet" href="../../Assets/CSS/Company/notifications.css?v=<?= filemtime(__DIR__ . '/../../Assets/CSS/Company/notifications.css') ?>">
 </head>
 <body>
-<?php include __DIR__ . '/../../../Includes/company_sidebar.php'; include __DIR__ . '/../../../Includes/dash_header.php'; ?>
+<?php include __DIR__ . '/../../Includes/company_sidebar.php'; include __DIR__ . '/../../Includes/dash_header.php'; ?>
 <main class="content company-notifications-page">
     <section class="notifications-hero">
         <div><p class="notifications-eyebrow">RECRUITMENT UPDATES</p><h1>Notifications</h1><p>Stay on top of applications, interviews, and internship updates.</p></div>
@@ -212,7 +212,6 @@ $pageTitle = 'Notifications';
         <?php endif; ?>
     </section>
     <div class="notification-toast" id="notificationToast" role="status" aria-live="polite" hidden></div>
-    <?php include __DIR__ . '/../../../Includes/company_dashboard_footer.php'; ?>
 </main>
-<script src="../../../Assets/JS/Company/notifications.js?v=<?= filemtime(__DIR__ . '/../../../Assets/JS/Company/notifications.js') ?>" defer></script>
-<?php include __DIR__ . '/../../../Includes/dash_footer.php'; ?>
+<script src="../../Assets/JS/Company/notifications.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Company/notifications.js') ?>" defer></script>
+<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>

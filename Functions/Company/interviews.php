@@ -1,9 +1,9 @@
 <?php
 ob_start();
 
-include "../../../Config/db.php";
-include "../../../Session/Session.php";
-require_once "../../../Backend/CompanyBackend.php";
+include "../../Config/db.php";
+include "../../Session/Session.php";
+require_once "../../Backend/CompanyBackend.php";
 
 require_role('company');
 
@@ -198,7 +198,7 @@ $interviewTotal = count($interviews);
 |--------------------------------------------------------------------------
 */
 $extra_css =
-    '<link rel="stylesheet" href="../../../Assets/CSS/Company/interviews.css?v=' . time() . '">';
+    '<link rel="stylesheet" href="../../Assets/CSS/Company/interviews.css?v=' . time() . '">';
 
 /*
 |--------------------------------------------------------------------------
@@ -206,8 +206,8 @@ $extra_css =
 |--------------------------------------------------------------------------
 | Do not recreate the header/search bar/sidebar here.
 */
-include "../../../Includes/company_sidebar.php";
-include "../../../Includes/dash_header.php";
+include "../../Includes/company_sidebar.php";
+include "../../Includes/dash_header.php";
 ?>
 
 <main class="content">
@@ -431,7 +431,7 @@ include "../../../Includes/dash_header.php";
 
     </div>
 
-    <?php include "../../../Includes/company_dashboard_footer.php"; ?>
+    <?php include "../../Includes/company_dashboard_footer.php"; ?>
 </main>
 
 
@@ -1019,8 +1019,8 @@ include "../../../Includes/dash_header.php";
 </div>
 
 
-<script src="../../../Assets/JS/Company/interviews.js?v=<?php echo time(); ?>"></script>
+<script src="../../Assets/JS/Company/interviews.js?v=<?php echo time(); ?>"></script>
 
 <?php
-include "../../../Includes/dash_footer.php";
+include "../../Includes/dash_footer.php";
 ?>

@@ -1,7 +1,7 @@
 <?php
-include "../../../Config/db.php";
-include "../../../Session/Session.php";
-require_once "../../../Backend/CompanyBackend.php";
+include "../../Config/db.php";
+include "../../Session/Session.php";
+require_once "../../Backend/CompanyBackend.php";
 require_role('company');
 $user = current_user();
 $companyEmail = $user['email'] ?? $user['Email'] ?? '';
@@ -59,14 +59,14 @@ unset($internship);
 
 $company_display_name = trim((string) $company['Name']);
 $companyLogo = basename((string) ($company['profile_img'] ?? ''));
-$companyLogoPath = __DIR__ . '/../../../Assets/Images/Company/' . $companyLogo;
+$companyLogoPath = __DIR__ . '/../../Assets/Images/Company/' . $companyLogo;
 $companyLogoExists = $companyLogo !== '' && is_file($companyLogoPath);
-$companyLogoUrl = $companyLogoExists ? '../../../Assets/Images/Company/' . rawurlencode($companyLogo) : '';
+$companyLogoUrl = $companyLogoExists ? '../../Assets/Images/Company/' . rawurlencode($companyLogo) : '';
 
 // Company dashboard styles are isolated from the student and organization dashboards.
-$extra_css = '<link rel="stylesheet" href="../../../Assets/CSS/Company/dashboard.css?v=' . filemtime(__DIR__ . '/../../../Assets/CSS/Company/dashboard.css') . '">';
-include "../../../Includes/company_sidebar.php";
-include "../../../Includes/dash_header.php";
+$extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Company/dashboard.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Company/dashboard.css') . '">';
+include "../../Includes/company_sidebar.php";
+include "../../Includes/dash_header.php";
 ?>
 
 <style>
@@ -207,10 +207,10 @@ include "../../../Includes/dash_header.php";
                                         $initials = strtoupper($firstInitial . $lastInitial);
                                         $statusClass = strtolower($application['display_status']);
                                         $profileImage = basename($application['profile_image'] ?? '');
-                                        $profileImagePath = __DIR__ . '/../../../Assets/Images/Student/' . $profileImage;
+                                        $profileImagePath = __DIR__ . '/../../Assets/Images/Student/' . $profileImage;
                                     ?>
                                     <tr>
-                                        <td><div class="candidate-cell"><?php if ($profileImage !== '' && is_file($profileImagePath)): ?><img class="candidate-avatar" src="../../../Assets/Images/Student/<?= rawurlencode($profileImage) ?>" alt="<?= htmlspecialchars($candidateName, ENT_QUOTES, 'UTF-8') ?>"><?php else: ?><div class="candidate-avatar-placeholder"><?= htmlspecialchars($initials) ?></div><?php endif; ?><a class="candidate-name" href="candidates.php?application_id=<?= (int) $application['application_id'] ?>"><?= htmlspecialchars($candidateName) ?></a></div></td>
+                                        <td><div class="candidate-cell"><?php if ($profileImage !== '' && is_file($profileImagePath)): ?><img class="candidate-avatar" src="../../Assets/Images/Student/<?= rawurlencode($profileImage) ?>" alt="<?= htmlspecialchars($candidateName, ENT_QUOTES, 'UTF-8') ?>"><?php else: ?><div class="candidate-avatar-placeholder"><?= htmlspecialchars($initials) ?></div><?php endif; ?><a class="candidate-name" href="candidates.php?application_id=<?= (int) $application['application_id'] ?>"><?= htmlspecialchars($candidateName) ?></a></div></td>
                                         <td class="univ-cell"><?= htmlspecialchars($application['University'] ?? '-') ?></td>
                                         <td class="position-cell"><?= htmlspecialchars($application['title'] ?? '-') ?></td>
                                         <td><?= !empty($application['applied_date']) ? htmlspecialchars(date('M j, Y', strtotime($application['applied_date']))) : '—' ?></td>
@@ -308,7 +308,7 @@ include "../../../Includes/dash_header.php";
             </div>
         </div>
 
-        <?php include "../../../Includes/company_dashboard_footer.php"; ?>
+        <?php include "../../Includes/company_dashboard_footer.php"; ?>
 
     </div>
 </main>
@@ -357,6 +357,6 @@ include "../../../Includes/dash_header.php";
     })();
 </script>
 
-<script src="../../../Assets/JS/Company/dashboard.js?v=<?php echo time(); ?>"></script>
+<script src="../../Assets/JS/Company/dashboard.js?v=<?php echo time(); ?>"></script>
 
-<?php include "../../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/dash_footer.php"; ?>

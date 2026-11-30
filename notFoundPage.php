@@ -27,7 +27,7 @@ $role=current_user()['role'] ??null;
                     window.location.href='/Skill_Bridge_Group_Project/Functions/Organization/dashboard.php';
                     break;
                 case 'company':
-                    window.location.href='/Skill_Bridge_Group_Project/Functions/Dashboards/Company/dashboard.php';
+                    window.location.href='/Skill_Bridge_Group_Project/Functions/Company/dashboard.php';
                     break;
                 case 'student':
                     window.location.href='/Skill_Bridge_Group_Project/Functions/Student/dashboard.php';

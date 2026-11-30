@@ -1,8 +1,8 @@
 <?php
 
-include "../../../Config/db.php";
-include "../../../Session/Session.php";
-require_once "../../../Backend/CompanyBackend.php";
+include "../../Config/db.php";
+include "../../Session/Session.php";
+require_once "../../Backend/CompanyBackend.php";
 
 require_role('company');
 
@@ -139,13 +139,13 @@ $companyApplicationCount = 0;
 $extra_css = '
 <link
     rel="stylesheet"
-    href="../../../Assets/CSS/Company/internships.css"
+    href="../../Assets/CSS/Company/internships.css"
 >
 ';
 
 
-include "../../../Includes/company_sidebar.php";
-include "../../../Includes/dash_header.php";
+include "../../Includes/company_sidebar.php";
+include "../../Includes/dash_header.php";
 
 ?>
 
@@ -326,9 +326,9 @@ include "../../../Includes/dash_header.php";
 </main>
 
 
-<script src="../../../Assets/JS/Company/internships.js"></script>
+<script src="../../Assets/JS/Company/internships.js"></script>
 
 
 <?php
-include "../../../Includes/dash_footer.php";
+include "../../Includes/dash_footer.php";
 ?>

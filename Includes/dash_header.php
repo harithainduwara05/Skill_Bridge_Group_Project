@@ -86,7 +86,7 @@ $initial = !empty(trim($name)) ? strtoupper(mb_substr(trim($name), 0, 1)) : 'U';
 $base_url = $GLOBALS['BASE_URL'] ?? '/Skill_Bridge_Group_Project';
 
 $currentRoleFolder = ucfirst($role ?: "Student");
-// A role's pages live in Functions/<Role>/ (e.g. Organization) or in Functions/Dashboards/<Role>/
+// Role pages live under Functions/<Role>/, with the legacy Dashboards folder as fallback.
 $roleDir = is_dir(__DIR__ . '/../Functions/' . $currentRoleFolder)
     ? 'Functions/' . $currentRoleFolder
     : 'Functions/Dashboards/' . $currentRoleFolder;

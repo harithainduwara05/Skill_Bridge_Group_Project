@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . "/../../../Config/db.php";
-require_once __DIR__ . "/../../../Session/session.php";
+require_once __DIR__ . "/../../Config/db.php";
+require_once __DIR__ . "/../../Session/session.php";
 require_once __DIR__ . "/Company_Backend.php";
 
 is_logged_in();
@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($fileSize > $maxSize) {
                 $flash = ['type' => 'error', 'title' => 'File Too Large', 'message' => 'Image size must not exceed 3MB.'];
             } else {
-                $targetDir = __DIR__ . '/../../../Assets/Images/Company/';
+                $targetDir = __DIR__ . '/../../Assets/Images/Company/';
                 if (!is_dir($targetDir)) {
                     mkdir($targetDir, 0777, true);
                 }
@@ -137,16 +137,16 @@ $initial       = !empty(trim($companyName)) ? strtoupper(mb_substr(trim($company
 
 // Resolve photo URL
 $photoUrl = null;
-if (!empty($companyPhoto) && file_exists(__DIR__ . '/../../../Assets/Images/Company/' . $companyPhoto)) {
+if (!empty($companyPhoto) && file_exists(__DIR__ . '/../../Assets/Images/Company/' . $companyPhoto)) {
     $photoUrl = $GLOBALS['BASE_URL'] . '/Assets/Images/Company/' . htmlspecialchars($companyPhoto);
 }
 
-include "../../../Includes/company_sidebar.php";
+include "../../Includes/company_sidebar.php";
 ?>
-<link rel="stylesheet" href="../../../Assets/CSS/flash-toast.css">
-<link rel="stylesheet" href="../../../Assets/CSS/Company/profile.css?v=<?php echo time(); ?>">
+<link rel="stylesheet" href="../../Assets/CSS/flash-toast.css">
+<link rel="stylesheet" href="../../Assets/CSS/Company/profile.css?v=<?php echo time(); ?>">
 <?php
-include "../../../Includes/dash_header.php";
+include "../../Includes/dash_header.php";
 ?>
 
 <main class="content">
@@ -462,7 +462,7 @@ include "../../../Includes/dash_header.php";
 
     </div>
 
-    <?php include "../../../Includes/company_dashboard_footer.php"; ?>
+    <?php include "../../Includes/company_dashboard_footer.php"; ?>
 </main>
 
 <script>
@@ -569,4 +569,4 @@ include "../../../Includes/dash_header.php";
     }
 </script>
 
-<?php include "../../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/dash_footer.php"; ?>

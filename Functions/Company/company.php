@@ -1,7 +1,7 @@
 <?php
-include "../../../Config/db.php";
-include "../../../Session/Session.php";
-require_once "../../../Backend/CompanyBackend.php";
+include "../../Config/db.php";
+include "../../Session/Session.php";
+require_once "../../Backend/CompanyBackend.php";
 
 require_role('company');
 $user = current_user();
@@ -48,10 +48,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $companyName = $company['Name'];
 
 // Company profile UI styles are isolated from student and organization pages.
-$extra_css = '<link rel="stylesheet" href="../../../Assets/CSS/Company/profile.css">';
+$extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Company/profile.css">';
 
-include "../../../Includes/company_sidebar.php";
-include "../../../Includes/dash_header.php";
+include "../../Includes/company_sidebar.php";
+include "../../Includes/dash_header.php";
 ?>
 
 <main class="content company-profile-page">
@@ -74,7 +74,7 @@ include "../../../Includes/dash_header.php";
         <aside class="company-profile-aside">
             <section class="company-logo-card">
                 <div class="company-logo-preview">
-                    <img src="../../../Assets/Images/logo.png" alt="<?= htmlspecialchars($companyName) ?> logo">
+                    <img src="../../Assets/Images/logo.png" alt="<?= htmlspecialchars($companyName) ?> logo">
                 </div>
                 <span class="company-logo-upload">Company Logo</span>
                 <?php if (in_array(strtolower($company['Status']), array('verify', 'verified'))): ?><span class="company-verified-badge"><span class="material-symbols-outlined">verified</span>Verified</span><?php endif; ?>
@@ -137,5 +137,5 @@ include "../../../Includes/dash_header.php";
 </main>
 
 <footer class="company-footer"><span>&copy; 2026 SkillBridge. All rights reserved.</span><nav><a href="/Skill_Bridge_Group_Project/help_center.php">Help Center</a><a href="#">Privacy Policy</a><a href="#">Terms of Service</a></nav></footer>
-<script src="../../../Assets/JS/Company/profile.js"></script>
-<?php include "../../../Includes/dash_footer.php"; ?>
+<script src="../../Assets/JS/Company/profile.js"></script>
+<?php include "../../Includes/dash_footer.php"; ?>
