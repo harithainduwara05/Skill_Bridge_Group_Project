@@ -357,6 +357,7 @@ include "../../Includes/dash_header.php";
     </section>
 
 
+    <?php include "../../Includes/company_dashboard_footer.php"; ?>
 </main>
 
 
