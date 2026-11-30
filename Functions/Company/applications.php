@@ -1,7 +1,7 @@
 <?php
-include '../../../Config/db.php';
-require_once '../../../Session/Session.php';
-require_once '../../../Backend/CompanyBackend.php';
+include '../../Config/db.php';
+require_once '../../Session/Session.php';
+require_once '../../Backend/CompanyBackend.php';
 require_role('company');
 
 $user = current_user();
@@ -251,10 +251,10 @@ $internshipTitles = array_values(array_unique(array_filter(array_map(function ($
 }, $applications))));
 sort($internshipTitles);
 $page_title = 'Applications';
-$extra_css = '<link rel="stylesheet" href="../../../Assets/CSS/Company/applications.css?v=' . filemtime(__DIR__ . '/../../../Assets/CSS/Company/applications.css') . '">';
+$extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Company/applications.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Company/applications.css') . '">';
 
-include '../../../Includes/company_sidebar.php';
-include '../../../Includes/dash_header.php';
+include '../../Includes/company_sidebar.php';
+include '../../Includes/dash_header.php';
 ?>
 
 <main class="content applications-page">
@@ -587,7 +587,7 @@ include '../../../Includes/dash_header.php';
         </section>
     </div>
 
-    <?php include '../../../Includes/company_dashboard_footer.php'; ?>
+    <?php include '../../Includes/company_dashboard_footer.php'; ?>
 </main>
-<script src="../../../Assets/JS/Company/applications.js?v=<?= filemtime(__DIR__ . '/../../../Assets/JS/Company/applications.js') ?>"></script>
-<?php include '../../../Includes/dash_footer.php'; ?>
+<script src="../../Assets/JS/Company/applications.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Company/applications.js') ?>"></script>
+<?php include '../../Includes/dash_footer.php'; ?>

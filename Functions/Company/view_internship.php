@@ -1,8 +1,8 @@
 <?php
 
-include "../../../Config/db.php";
-include "../../../Session/Session.php";
-require_once "../../../Backend/CompanyBackend.php";
+include "../../Config/db.php";
+include "../../Session/Session.php";
+require_once "../../Backend/CompanyBackend.php";
 
 require_role('company');
 
@@ -124,7 +124,7 @@ $coverImage = '';
 if (!empty($internship['cover_image'])) {
 
     $coverImage =
-        '../../../' .
+        '../../' .
         ltrim(
             $internship['cover_image'],
             '/'
@@ -143,7 +143,7 @@ if (!empty(
 )) {
 
     $supportingDocument =
-        '../../../' .
+        '../../' .
         ltrim(
             $internship['supporting_document'],
             '/'
@@ -159,10 +159,10 @@ $extra_css = '
 
 <link
     rel="stylesheet"
-    href="../../../Assets/CSS/Company/internships.css?v=' .
+    href="../../Assets/CSS/Company/internships.css?v=' .
     filemtime(
         __DIR__ .
-        '/../../../Assets/CSS/Company/internships.css'
+        '/../../Assets/CSS/Company/internships.css'
     ) .
 '">
 
@@ -501,8 +501,8 @@ $extra_css = '
    SHARED LAYOUT
 ========================= */
 
-include "../../../Includes/company_sidebar.php";
-include "../../../Includes/dash_header.php";
+include "../../Includes/company_sidebar.php";
+include "../../Includes/dash_header.php";
 
 ?>
 
@@ -1111,7 +1111,7 @@ include "../../../Includes/dash_header.php";
 
 
     <?php
-    include "../../../Includes/company_dashboard_footer.php";
+    include "../../Includes/company_dashboard_footer.php";
     ?>
 
 
@@ -1120,6 +1120,6 @@ include "../../../Includes/dash_header.php";
 
 <?php
 
-include "../../../Includes/dash_footer.php";
+include "../../Includes/dash_footer.php";
 
 ?>

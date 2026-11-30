@@ -2,13 +2,13 @@
 
 
 
-include "../../../Config/db.php";
+include "../../Config/db.php";
 
-include "../../../Session/Session.php";
+include "../../Session/Session.php";
 
-require_once "../../../Backend/CompanyBackend.php";
-require_once "../../../Backend/SkillCatalog.php";
-require_once "../../../Backend/LocationCatalog.php";
+require_once "../../Backend/CompanyBackend.php";
+require_once "../../Backend/SkillCatalog.php";
+require_once "../../Backend/LocationCatalog.php";
 
 
 
@@ -99,7 +99,7 @@ function uploadInternshipFile($file, $type = 'document')
     if (!in_array($extension, $allowed, true)) return false;
 
     $folder = $type === 'image' ? 'internship_images' : 'internship_documents';
-    $uploadDir = __DIR__ . '/../../../Uploads/Company/' . $folder . '/';
+    $uploadDir = __DIR__ . '/../../Uploads/Company/' . $folder . '/';
 
     if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) return false;
 
@@ -713,7 +713,7 @@ $extra_css = '
 
 <link rel="stylesheet"
 
-href="../../../Assets/CSS/Company/internships.css?v=' . filemtime(__DIR__ . '/../../../Assets/CSS/Company/internships.css') . '">
+href="../../Assets/CSS/Company/internships.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Company/internships.css') . '">
 
 ';
 
@@ -729,11 +729,11 @@ href="../../../Assets/CSS/Company/internships.css?v=' . filemtime(__DIR__ . '/..
 
 
 
-include "../../../Includes/company_sidebar.php";
+include "../../Includes/company_sidebar.php";
 
 
 
-include "../../../Includes/dash_header.php";
+include "../../Includes/dash_header.php";
 
 
 
@@ -945,7 +945,7 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                 <img
 
-                    src="../../../Assets/Images/Icons/internship.png"
+                    src="../../Assets/Images/Icons/internship.png"
 
                     alt=""
 
@@ -1071,7 +1071,7 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                 <img
 
-                    src="../../../Assets/Images/Icons/application.png"
+                    src="../../Assets/Images/Icons/application.png"
 
                     alt=""
 
@@ -1602,7 +1602,7 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                                         <img
 
-                                            src="../../../Assets/Images/Icons/internship.png"
+                                            src="../../Assets/Images/Icons/internship.png"
 
                                             alt=""
 
@@ -1876,8 +1876,8 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
                                             'stipend' => !empty($internship['stipend']) ? number_format((float) $internship['stipend'], 2) : '',
                                             'responsibilities' => $internship['responsibilities'] ?? '',
                                             'benefits' => $internship['benefits'] ?? '',
-                                            'cover_image' => !empty($internship['cover_image']) ? '../../../' . ltrim($internship['cover_image'], '/') : '',
-                                            'supporting_document' => !empty($internship['supporting_document']) ? '../../../' . ltrim($internship['supporting_document'], '/') : '',
+                                            'cover_image' => !empty($internship['cover_image']) ? '../../' . ltrim($internship['cover_image'], '/') : '',
+                                            'supporting_document' => !empty($internship['supporting_document']) ? '../../' . ltrim($internship['supporting_document'], '/') : '',
                                             'applicant_count' => (int) ($internship['applicant_count'] ?? 0)
                                         ]), ENT_QUOTES, 'UTF-8') ?>'
                                     >
@@ -2098,7 +2098,7 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
 
 
-    <?php include "../../../Includes/company_dashboard_footer.php"; ?>
+    <?php include "../../Includes/company_dashboard_footer.php"; ?>
 
 </main>
 
@@ -2713,7 +2713,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 <script>window.SKILL_CATALOG = <?= json_encode(skillCatalogMap(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
-<script src="../../../Assets/JS/Company/internships.js?v=<?= filemtime(__DIR__ . '/../../../Assets/JS/Company/internships.js') ?>"></script>
+<script src="../../Assets/JS/Company/internships.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Company/internships.js') ?>"></script>
 
 
 
@@ -2727,7 +2727,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 
-include "../../../Includes/dash_footer.php";
+include "../../Includes/dash_footer.php";
 
 
 

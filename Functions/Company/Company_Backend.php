@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . "/../../../Config/db.php";
+require_once __DIR__ . "/../../Config/db.php";
 
 class CompanyDB
 {
@@ -10,17 +10,12 @@ class CompanyDB
         $this->conn = $conn;
     }
 
-    private function runQuery($sql, $types = "")
+    private function runQuery($sql, $types = "", ...$params)
     {
-        $params = array_slice(func_get_args(), 2);
         $stmt = $this->conn->prepare($sql);
         if ($stmt) {
             if ($types && !empty($params)) {
-                $bindArgs = array($types);
-                foreach ($params as $key => $value) {
-                    $bindArgs[] = &$params[$key];
-                }
-                call_user_func_array(array($stmt, 'bind_param'), $bindArgs);
+                $stmt->bind_param($types, ...$params);
             }
             $stmt->execute();
             return $stmt->get_result();
@@ -28,16 +23,11 @@ class CompanyDB
         return false;
     }
 
-    private function runAction($sql, $types)
+    private function runAction($sql, $types, ...$params)
     {
-        $params = array_slice(func_get_args(), 2);
         $stmt = $this->conn->prepare($sql);
         if ($stmt) {
-            $bindArgs = array($types);
-            foreach ($params as $key => $value) {
-                $bindArgs[] = &$params[$key];
-            }
-            call_user_func_array(array($stmt, 'bind_param'), $bindArgs);
+            $stmt->bind_param($types, ...$params);
             return $stmt->execute();
         }
         return false;
@@ -131,7 +121,7 @@ class CompanyDB
     {
         $current = $this->getCompanyProfile($email);
         if ($current && !empty($current['profile_image'])) {
-            $oldPath = __DIR__ . '/../../../Assets/Images/Company/' . $current['profile_image'];
+            $oldPath = __DIR__ . '/../../Assets/Images/Company/' . $current['profile_image'];
             if (file_exists($oldPath)) {
                 @unlink($oldPath);
             }
@@ -147,7 +137,7 @@ class CompanyDB
     {
         $current = $this->getCompanyProfile($email);
         if ($current && !empty($current['profile_image'])) {
-            $oldPath = __DIR__ . '/../../../Assets/Images/Company/' . $current['profile_image'];
+            $oldPath = __DIR__ . '/../../Assets/Images/Company/' . $current['profile_image'];
             if (file_exists($oldPath)) {
                 @unlink($oldPath);
             }

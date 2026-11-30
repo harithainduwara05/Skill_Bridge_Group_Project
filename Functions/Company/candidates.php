@@ -1,6 +1,6 @@
 <?php
-require_once '../../../Config/db.php';
-require_once '../../../Session/Session.php';
+require_once '../../Config/db.php';
+require_once '../../Session/Session.php';
 require_role('company');
 
 $user = current_user();
@@ -65,9 +65,9 @@ if ($candidate) $candidate['display_status'] = companyCandidateApplicationStatus
 if ($candidate && isset($_GET['download']) && $_GET['download'] === 'resume') {
     $storedPath = trim((string) ($candidate['resume_file'] ?? ''));
     $relativePath = str_replace('\\', '/', $storedPath);
-    $uploadRoot = realpath(__DIR__ . '/../../../Assets/Uploads/internship_resumes');
+    $uploadRoot = realpath(__DIR__ . '/../../Assets/Uploads/internship_resumes');
     $filePath = $uploadRoot && $relativePath !== '' && strpos($relativePath, '://') === false && !preg_match('/^(?:[A-Za-z]:|\/)/', $relativePath)
-        ? realpath(__DIR__ . '/../../../' . ltrim($relativePath, '/')) : false;
+        ? realpath(__DIR__ . '/../../' . ltrim($relativePath, '/')) : false;
     $extension = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
     if (!$uploadRoot || !$filePath || strpos($filePath, $uploadRoot . DIRECTORY_SEPARATOR) !== 0 || !in_array($extension, ['pdf', 'doc', 'docx'], true)) {
         http_response_code(404);
@@ -94,9 +94,9 @@ if ($candidate && isset($_GET['download']) && $_GET['download'] === 'certificate
     $certificateRow = $certificateStmt->get_result()->fetch_assoc();
     $storedPath = trim((string) ($certificateRow['certificate_file'] ?? ''));
     $relativePath = str_replace('\\', '/', $storedPath);
-    $certificateRoot = realpath(__DIR__ . '/../../../Assets/Images/Student/Certificate');
+    $certificateRoot = realpath(__DIR__ . '/../../Assets/Images/Student/Certificate');
     $filePath = $certificateRoot && $relativePath !== '' && strpos($relativePath, '://') === false && !preg_match('/^(?:[A-Za-z]:|\/)/', $relativePath)
-        ? realpath(__DIR__ . '/../../../' . ltrim($relativePath, '/')) : false;
+        ? realpath(__DIR__ . '/../../' . ltrim($relativePath, '/')) : false;
     $extension = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
     if (!$certificateRow || !$certificateRoot || !$filePath || strpos($filePath, $certificateRoot . DIRECTORY_SEPARATOR) !== 0 || !in_array($extension, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], true)) {
         http_response_code(404);
@@ -153,10 +153,10 @@ function companyCandidateExternalUrl($value)
 }
 
 $pageTitle = 'Candidate Details';
-include '../../../Includes/company_sidebar.php';
-include '../../../Includes/dash_header.php';
+include '../../Includes/company_sidebar.php';
+include '../../Includes/dash_header.php';
 ?>
-<link rel="stylesheet" href="<?= $GLOBALS['BASE_URL'] ?>/Assets/CSS/Company/candidates.css?v=<?= filemtime(__DIR__ . '/../../../Assets/CSS/Company/candidates.css') ?>">
+<link rel="stylesheet" href="<?= $GLOBALS['BASE_URL'] ?>/Assets/CSS/Company/candidates.css?v=<?= filemtime(__DIR__ . '/../../Assets/CSS/Company/candidates.css') ?>">
 
 <main class="company-candidates-page">
     <a class="back-applications-btn" href="applications.php"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Back to Applications</a>
@@ -275,7 +275,7 @@ include '../../../Includes/dash_header.php';
         </div>
     <?php endif; ?>
 
-    <?php include '../../../Includes/company_dashboard_footer.php'; ?>
+    <?php include '../../Includes/company_dashboard_footer.php'; ?>
 </main>
-<script src="<?= $GLOBALS['BASE_URL'] ?>/Assets/JS/Company/candidates.js?v=<?= filemtime(__DIR__ . '/../../../Assets/JS/Company/candidates.js') ?>"></script>
-<?php include '../../../Includes/dash_footer.php'; ?>
+<script src="<?= $GLOBALS['BASE_URL'] ?>/Assets/JS/Company/candidates.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Company/candidates.js') ?>"></script>
+<?php include '../../Includes/dash_footer.php'; ?>

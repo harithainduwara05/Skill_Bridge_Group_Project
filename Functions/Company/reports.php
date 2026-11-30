@@ -1,8 +1,8 @@
 <?php
 
-include "../../../Config/db.php";
-include "../../../Session/Session.php";
-require_once "../../../Backend/CompanyBackend.php";
+include "../../Config/db.php";
+include "../../Session/Session.php";
+require_once "../../Backend/CompanyBackend.php";
 
 require_role('company');
 $user = current_user();
@@ -83,9 +83,9 @@ $emptySummary = ['total' => 0, 'pending' => 0, 'interviewing' => 0, 'hired' => 0
 if (!$report) {
     $report = ['period' => $period, 'period_label' => 'Selected period', 'start_date' => '', 'end_date' => '', 'generated_at' => date('Y-m-d'), 'active_internships' => 0, 'summary' => $emptySummary, 'conversion' => 0, 'chart' => [], 'universities' => [], 'internships' => []];
 }
-$extra_css = '<link rel="stylesheet" href="../../../Assets/CSS/Company/reports.css?v=' . filemtime(__DIR__ . '/../../../Assets/CSS/Company/reports.css') . '">';
-include "../../../Includes/company_sidebar.php";
-include "../../../Includes/dash_header.php";
+$extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Company/reports.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Company/reports.css') . '">';
+include "../../Includes/company_sidebar.php";
+include "../../Includes/dash_header.php";
 
 ?>
 <main class="content company-reports-page">
@@ -166,8 +166,8 @@ include "../../../Includes/dash_header.php";
         <div class="report-pagination"><span id="paginationSummary">Showing 0 internships</span><div><button type="button" id="previousPage" disabled>Previous</button><button type="button" id="nextPage" disabled>Next</button></div></div>
     </section>
     <p class="report-generated">Report generated <?= reportEscape($report['generated_at']) ?> · Company data is limited to this signed-in account.</p>
-    <?php include "../../../Includes/company_dashboard_footer.php"; ?>
+    <?php include "../../Includes/company_dashboard_footer.php"; ?>
 </main>
 <script>window.companyReportChart = <?= json_encode($report['chart'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;</script>
-<script src="../../../Assets/JS/Company/reports.js?v=<?= filemtime(__DIR__ . '/../../../Assets/JS/Company/reports.js') ?>"></script>
-<?php include "../../../Includes/dash_footer.php"; ?>
+<script src="../../Assets/JS/Company/reports.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Company/reports.js') ?>"></script>
+<?php include "../../Includes/dash_footer.php"; ?>

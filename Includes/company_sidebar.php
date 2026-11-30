@@ -15,7 +15,7 @@ $internshipPages = ['internships.php', 'add_internship.php', 'edit_internship.ph
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
         rel="stylesheet">
-    <link rel="stylesheet" href="../../../Assets/CSS/dashboard.css">
+    <link rel="stylesheet" href="../../Assets/CSS/dashboard.css">
     <?= $extra_css ?? '' ?> 
 </head>
 
@@ -24,7 +24,7 @@ $internshipPages = ['internships.php', 'add_internship.php', 'edit_internship.ph
     <aside class="sidebar">
 
         <div class="logo">
-            <img src="../../../Assets/Images/logo.png" alt="SkillBridge">
+            <img src="../../Assets/Images/logo.png" alt="SkillBridge">
         </div>
 
         <nav>
@@ -89,7 +89,7 @@ $internshipPages = ['internships.php', 'add_internship.php', 'edit_internship.ph
                 <span class="btn-text">Post Internships</span>
             </button>
         <?php endif; ?>
-        <button class="logout" onclick="window.location.href='../../../Session/Logout.php'" title="Logout">
+        <button class="logout" onclick="window.location.href='../../Session/Logout.php'" title="Logout">
             <span class="material-symbols-outlined" style="font-size:18px;">logout</span>
             <span class="btn-text">Logout</span>
         </button>
