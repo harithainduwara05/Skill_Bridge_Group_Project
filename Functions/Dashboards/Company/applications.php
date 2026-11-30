@@ -13,80 +13,243 @@ if (!$company) {
 }
 $companyName = $company['Name'];
 
+$interviewTypes = ['Video Interview (Google Meet / Zoom)', 'In-Person Interview'];
+$disqualifyReasons = [
+    'Technical skills insufficient', 'Qualifications / GPA mismatch', 'Schedule / Availability mismatch',
+    'Position already filled', 'Interview performance', 'Other',
+];
+
+if (empty($_SESSION['applications_csrf'])) {
+    $_SESSION['applications_csrf'] = bin2hex(random_bytes(16));
+}
+$csrfToken = $_SESSION['applications_csrf'];
+
+/** Returns an error message, or '' when the decision details are valid. */
+function validateApplicationDecision($decision, array $details, array $types, array $reasons)
+{
+    if ($decision === 'Accepted') {
+        $date = $details['interview_date'];
+        $dateObj = $date === '' ? false : DateTime::createFromFormat('Y-m-d', $date);
+        if (!$dateObj || $dateObj->format('Y-m-d') !== $date) {
+            return 'Please choose a valid interview date.';
+        }
+        $today = new DateTimeImmutable('today', new DateTimeZone('Asia/Colombo'));
+        if ($date < $today->format('Y-m-d')) return 'The interview date cannot be in the past.';
+        if ($date > $today->modify('+1 year')->format('Y-m-d')) return 'The interview date must be within the next year.';
+        $startTime = DateTime::createFromFormat('!H:i', $details['interview_start_time']);
+        $startErrors = DateTime::getLastErrors();
+        $endTime = DateTime::createFromFormat('!H:i', $details['interview_end_time']);
+        $endErrors = DateTime::getLastErrors();
+        if (!$startTime || ($startErrors && ($startErrors['warning_count'] || $startErrors['error_count'])) || $startTime->format('H:i') !== $details['interview_start_time']
+            || !$endTime || ($endErrors && ($endErrors['warning_count'] || $endErrors['error_count'])) || $endTime->format('H:i') !== $details['interview_end_time']) {
+            return 'Please choose valid interview start and end times.';
+        }
+        if ($details['interview_start_time'] >= $details['interview_end_time']) return 'The interview end time must be after its start time.';
+        if (!in_array($details['interview_type'], $types, true)) return 'Please choose a valid interview format.';
+
+        $link = $details['interview_link'];
+        if (mb_strlen($link) > 255) return 'The meeting link / location is too long (maximum 255 characters).';
+        if ($details['interview_type'] === $types[0]) {
+            if ($link !== '' && preg_match('/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/', $link) !== 1) {
+                return 'Please enter a valid meeting link, e.g. https://meet.google.com/abc-defg-hij.';
+            }
+        } elseif (mb_strlen($link) < 3 || preg_match('/\p{L}/u', $link) !== 1) {
+            return 'Please enter the interview location, e.g. Room 302, Head Office.';
+        }
+        if (mb_strlen($details['interview_notes']) > 1000) return 'Interview notes must be under 1000 characters.';
+        return '';
+    }
+
+    if ($decision === 'Disqualified') {
+        if (!in_array($details['disqualification_reason'], $reasons, true)) return 'Please select a reason for disqualification.';
+        $notes = $details['disqualification_notes'];
+        if ($details['disqualification_reason'] === 'Other' && mb_strlen($notes) < 5) {
+            return 'Please add a short explanation when the reason is "Other".';
+        }
+        if (mb_strlen($notes) > 500) return 'Additional feedback must be under 500 characters.';
+        return '';
+    }
+
+    return 'Please choose a decision.';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['application_decision'])) {
     $applicationId = (int) ($_POST['application_id'] ?? 0);
-    $decision = trim($_POST['application_decision'] ?? '');
+    $submittedDecision = ucfirst(strtolower(trim($_POST['application_decision'] ?? '')));
+    $decision = $submittedDecision === 'Interviewing' ? 'Accepted' : $submittedDecision;
     $details = [
         'interview_date' => trim($_POST['interview_date'] ?? ''),
-        'interview_time' => trim($_POST['interview_time'] ?? ''),
+        'interview_start_time' => trim($_POST['interview_start_time'] ?? ''),
+        'interview_end_time' => trim($_POST['interview_end_time'] ?? ''),
         'interview_type' => trim($_POST['interview_type'] ?? ''),
         'interview_link' => trim($_POST['interview_link'] ?? ''),
         'interview_notes' => trim($_POST['interview_notes'] ?? ''),
         'disqualification_reason' => trim($_POST['disqualification_reason'] ?? ''),
         'disqualification_notes' => trim($_POST['disqualification_notes'] ?? ''),
     ];
+    $startTime = DateTime::createFromFormat('!H:i', $details['interview_start_time']);
+    $endTime = DateTime::createFromFormat('!H:i', $details['interview_end_time']);
+    $details['interview_time'] = $startTime && $endTime
+        ? $startTime->format('h:i A') . ' - ' . $endTime->format('h:i A')
+        : '';
 
-    $updated = $applicationId > 0
-        && $companyManager->updateCompanyApplicationDecision($applicationId, $companyName, $decision, $details);
-    $notice = $updated
-        ? (strtolower($decision) === 'accepted' ? 'accepted' : 'disqualified')
-        : 'decision_failed';
-    header('Location: applications.php?notice=' . $notice);
+    $flashType = 'error';
+    $flashMessage = '';
+    if (!hash_equals($csrfToken, (string) ($_POST['csrf_token'] ?? ''))) {
+        $flashMessage = 'Your session expired. Please try again.';
+    } elseif ($applicationId < 1) {
+        $flashMessage = 'Application not found.';
+    } elseif ($decision === 'Applied') {
+        if (($_POST['confirm_application_reset'] ?? '') !== '1') {
+            $flashMessage = 'Confirm the disqualification reversal before continuing.';
+        } elseif ($companyManager->resetCompanyApplication($applicationId, $companyName, $companyEmail)) {
+            $flashType = 'success';
+            $flashMessage = 'Decision undone. The application is back to Applied.';
+        } else {
+            $flashMessage = 'Unable to undo this decision. Please refresh and try again.';
+        }
+    } else {
+        $flashMessage = validateApplicationDecision($decision, $details, $interviewTypes, $disqualifyReasons);
+        if ($flashMessage === '') {
+            if ($companyManager->updateCompanyApplicationDecision($applicationId, $companyName, $decision, $details, $companyEmail)) {
+                $flashType = 'success';
+                $flashMessage = $decision === 'Accepted'
+                    ? 'Interview scheduled successfully.'
+                    : 'Application status updated to Disqualified.';
+            } else {
+                $flashMessage = 'Unable to update this application. Please refresh and try again.';
+            }
+        }
+    }
+
+    $_SESSION['applications_flash'] = ['type' => $flashType, 'message' => $flashMessage];
+    header('Location: applications.php');
     exit;
 }
 
 $applications = [];
-$sql = "SELECT ia.application_id, ia.Email AS email, ia.status, ia.applied_date,
-               ia.interview_date, ia.interview_time, ia.interview_type, ia.interview_link, ia.interview_notes, ia.disqualification_reason,
-               s.Name AS student_name, s.University, i.title AS internship_title
-        FROM internship_applications ia
-        INNER JOIN internships i ON i.id = ia.internship_id
-        INNER JOIN student s ON s.Email = ia.Email
-        WHERE TRIM(i.company) = TRIM(?)
-        ORDER BY ia.applied_date DESC, ia.application_id DESC";
+
+$companyTableCheck = $conn->query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internships' AND COLUMN_NAME = 'company_email' LIMIT 1");
+$hasNormalizedCompanySchema = $companyTableCheck && $companyTableCheck->num_rows > 0;
+$applicationColumns = [];
+$applicationColumnResult = $conn->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internship_applications'");
+if ($applicationColumnResult) while ($columnRow = $applicationColumnResult->fetch_assoc()) $applicationColumns[$columnRow['COLUMN_NAME']] = true;
+$interviewColumns = [];
+$interviewColumnResult = $conn->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internship_interviews'");
+if ($interviewColumnResult) while ($columnRow = $interviewColumnResult->fetch_assoc()) $interviewColumns[$columnRow['COLUMN_NAME']] = true;
+$applicationSelect = function ($column) use (&$applicationColumns) { return isset($applicationColumns[$column]) ? 'ia.' . $column : 'NULL'; };
+$interviewSelect = function ($column) use (&$interviewColumns) { return isset($interviewColumns[$column]) ? 'ii.' . $column : 'NULL'; };
+$legacyInterviewId = isset($applicationColumns['interview_date'], $applicationColumns['interview_time'], $applicationColumns['interview_type'])
+    ? "CASE WHEN ia.interview_date IS NOT NULL AND TRIM(CAST(ia.interview_date AS CHAR)) <> '' AND TRIM(COALESCE(ia.interview_time, '')) <> '' AND TRIM(COALESCE(ia.interview_type, '')) <> '' THEN ia.application_id ELSE NULL END"
+    : 'NULL';
+
+if ($hasNormalizedCompanySchema) {
+    $sql = "SELECT ia.application_id, ia.Email AS email, ia.status, ia.applied_date,
+                   " . (isset($interviewColumns['interview_id']) ? $interviewSelect('interview_id') : $legacyInterviewId) . " AS interview_id, " . $interviewSelect('hire_start_date') . " AS hire_start_date,
+                   " . $applicationSelect('application_title') . " AS application_title, " . $applicationSelect('cover_note') . " AS cover_note,
+                   " . $applicationSelect('relevant_experience') . " AS relevant_experience, " . $applicationSelect('selection_rationale') . " AS selection_rationale,
+                   " . $interviewSelect('interview_date') . " AS interview_date, " . $interviewSelect('interview_time') . " AS interview_time,
+                   " . $interviewSelect('interview_type') . " AS interview_type, " . $interviewSelect('interview_link') . " AS interview_link,
+                   " . $interviewSelect('interview_notes') . " AS interview_notes,
+                   " . $applicationSelect('disqualification_reason') . " AS disqualification_reason,
+                   s.Name AS student_name, s.University, i.title AS internship_title,
+                   (SELECT GROUP_CONCAT(DISTINCT sk.skill_name ORDER BY sk.skill_name SEPARATOR ', ') FROM skills sk WHERE sk.Email = ia.Email) AS skills
+            FROM internship_applications ia
+            INNER JOIN internships i ON i.id = ia.internship_id
+            LEFT JOIN company c ON c.Email = i.company_email
+            " . (isset($interviewColumns['application_id']) ? 'LEFT JOIN internship_interviews ii ON ii.application_id = ia.application_id' : '') . "
+            INNER JOIN student s ON s.Email = ia.Email
+            WHERE TRIM(i.company_email) = TRIM(?)
+            ORDER BY ia.applied_date DESC, ia.application_id DESC";
+} else {
+    $sql = "SELECT ia.application_id, ia.Email AS email, ia.status, ia.applied_date,
+                   {$legacyInterviewId} AS interview_id, NULL AS hire_start_date,
+                   " . $applicationSelect('application_title') . " AS application_title, " . $applicationSelect('cover_note') . " AS cover_note,
+                   " . $applicationSelect('relevant_experience') . " AS relevant_experience, " . $applicationSelect('selection_rationale') . " AS selection_rationale,
+                   " . $applicationSelect('interview_date') . " AS interview_date, " . $applicationSelect('interview_time') . " AS interview_time,
+                   " . $applicationSelect('interview_type') . " AS interview_type, " . $applicationSelect('interview_link') . " AS interview_link,
+                   " . $applicationSelect('interview_notes') . " AS interview_notes, " . $applicationSelect('disqualification_reason') . " AS disqualification_reason,
+                   s.Name AS student_name, s.University, i.title AS internship_title,
+                   (SELECT GROUP_CONCAT(DISTINCT sk.skill_name ORDER BY sk.skill_name SEPARATOR ', ') FROM skills sk WHERE sk.Email = ia.Email) AS skills
+            FROM internship_applications ia
+            INNER JOIN internships i ON i.id = ia.internship_id
+            INNER JOIN student s ON s.Email = ia.Email
+            WHERE TRIM(i.company) = TRIM(?)
+            ORDER BY ia.applied_date DESC, ia.application_id DESC";
+}
 $stmt = $conn->prepare($sql);
 if ($stmt) {
-    $stmt->bind_param('s', $companyName);
+    $companyApplicationOwner = $hasNormalizedCompanySchema ? $companyEmail : $companyName;
+    $stmt->bind_param('s', $companyApplicationOwner);
     if ($stmt->execute()) {
         $applications = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     }
 }
 
-$skillsByEmail = [];
-$skillResult = $conn->query("SELECT Email, GROUP_CONCAT(DISTINCT skill_name ORDER BY skill_name SEPARATOR ', ') AS skills FROM skills GROUP BY Email");
-if ($skillResult) {
-    while ($skillRow = $skillResult->fetch_assoc()) {
-        $skillsByEmail[$skillRow['Email']] = $skillRow['skills'] ?? '';
-    }
+function companyApplicationDisplayStatus(array $application)
+{
+    $status = strtolower(trim((string) ($application['status'] ?? '')));
+    if (in_array($status, ['disqualified', 'rejected'], true)) return 'Disqualified';
+    $hireDate = trim((string) ($application['hire_start_date'] ?? ''));
+    $hireDateObject = $hireDate !== '' ? DateTime::createFromFormat('!Y-m-d', $hireDate) : false;
+    $hireDateErrors = DateTime::getLastErrors();
+    $validHireDecision = $hireDateObject && (!$hireDateErrors || (!$hireDateErrors['warning_count'] && !$hireDateErrors['error_count'])) && $hireDateObject->format('Y-m-d') === $hireDate;
+    if ($validHireDecision || in_array($status, ['hired', 'selected'], true)) return 'Hired';
+
+    $interviewDate = trim((string) ($application['interview_date'] ?? ''));
+    $interviewTime = trim((string) ($application['interview_time'] ?? ''));
+    $interviewType = trim((string) ($application['interview_type'] ?? ''));
+    $date = $interviewDate !== '' ? DateTime::createFromFormat('!Y-m-d', $interviewDate) : false;
+    $dateErrors = DateTime::getLastErrors();
+    $validDate = $date && (!$dateErrors || (!$dateErrors['warning_count'] && !$dateErrors['error_count'])) && $date->format('Y-m-d') === $interviewDate;
+    $validInterview = !empty($application['interview_id']) && $validDate && $interviewTime !== '' && $interviewType !== '';
+    if ($validInterview && in_array($status, ['accepted', 'shortlisted', 'interviewing', 'interview scheduled'], true)) return 'Interviewing';
+
+    // The live database's remaining nonterminal status, Under Review, is counted as pending in Reports.
+    // Every nonterminal application without an active interview belongs in the Applied bucket.
+    return 'Applied';
 }
 
-$counts = ['Applied' => 0, 'Accepted' => 0, 'Disqualified' => 0];
+$counts = ['Applied' => 0, 'Interviewing' => 0, 'Hired' => 0, 'Disqualified' => 0];
 foreach ($applications as &$application) {
-    $rawStatus = strtolower(trim($application['status'] ?? ''));
-    $application['display_status'] = in_array($rawStatus, ['rejected', 'disqualified'], true)
-        ? 'Disqualified'
-        : (in_array($rawStatus, ['accepted', 'shortlisted', 'interviewing'], true) ? 'Accepted' : 'Applied');
+    $application['display_status'] = companyApplicationDisplayStatus($application);
     $counts[$application['display_status']]++;
-    $application['skills'] = $skillsByEmail[$application['email']] ?? '';
+    $application['skills'] = $application['skills'] ?? '';
 }
 unset($application);
 
-$universities = [];
-$universityResult = $conn->query("SELECT DISTINCT TRIM(University) AS University FROM universityemails WHERE Status = 'Active' AND TRIM(COALESCE(University, '')) <> '' ORDER BY University ASC");
+$universityMap = [];
+$universityResult = $conn->query("SELECT University FROM universityemails WHERE TRIM(COALESCE(University, '')) <> ''");
 if ($universityResult) {
     while ($universityRow = $universityResult->fetch_assoc()) {
-        $universities[] = $universityRow['University'];
+        $value = preg_replace('/\s+/u', ' ', trim((string) $universityRow['University']));
+        if ($value !== '') $universityMap[mb_strtolower($value, 'UTF-8')] = $value;
+    }
+}
+foreach ($applications as $application) {
+    $value = preg_replace('/\s+/u', ' ', trim((string) ($application['University'] ?? '')));
+    if ($value !== '') $universityMap[mb_strtolower($value, 'UTF-8')] = $value;
+}
+$universities = array_values($universityMap);
+natcasesort($universities);
+$universities = array_values($universities);
+
+$successMessage = '';
+$errorMessage = '';
+if (!empty($_SESSION['applications_flash'])) {
+    $flash = $_SESSION['applications_flash'];
+    unset($_SESSION['applications_flash']);
+    if (($flash['type'] ?? '') === 'success') {
+        $successMessage = (string) ($flash['message'] ?? '');
+    } else {
+        $errorMessage = (string) ($flash['message'] ?? '');
     }
 }
 
-$noticeMessages = [
-    'accepted' => 'Application accepted and interview scheduled successfully.',
-    'disqualified' => 'Application status updated to Disqualified.',
-];
-$successMessage = $noticeMessages[$_GET['notice'] ?? ''] ?? '';
-$errorMessage = ($_GET['notice'] ?? '') === 'decision_failed'
-    ? 'Unable to update this application. Please refresh and try again.'
-    : '';
+$internshipTitles = array_values(array_unique(array_filter(array_map(function ($row) {
+    return trim($row['internship_title'] ?? '');
+}, $applications))));
+sort($internshipTitles);
 $page_title = 'Applications';
 $extra_css = '<link rel="stylesheet" href="../../../Assets/CSS/Company/applications.css?v=' . filemtime(__DIR__ . '/../../../Assets/CSS/Company/applications.css') . '">';
 
@@ -123,12 +286,13 @@ include '../../../Includes/dash_header.php';
         </div>
         <div class="application-summary-card">
             <div class="summary-icon review"><span class="material-symbols-outlined">hourglass_empty</span></div>
-            <div><span class="summary-label">APPLIED</span><strong class="orange-number"><?= $counts['Applied'] ?></strong></div>
+            <div><span class="summary-label">APPLIED</span><strong class="blue-number"><?= $counts['Applied'] ?></strong></div>
         </div>
         <div class="application-summary-card">
-            <div class="summary-icon accepted"><span class="material-symbols-outlined">check_circle</span></div>
-            <div><span class="summary-label">ACCEPTED</span><strong class="green-number"><?= $counts['Accepted'] ?></strong></div>
+            <div class="summary-icon interviewing"><span class="material-symbols-outlined">event</span></div>
+            <div><span class="summary-label">INTERVIEWING</span><strong class="green-number"><?= $counts['Interviewing'] ?></strong></div>
         </div>
+        <div class="application-summary-card"><div class="summary-icon hired"><span class="material-symbols-outlined">workspace_premium</span></div><div><span class="summary-label">HIRED</span><strong class="green-number"><?= $counts['Hired'] ?></strong></div></div>
         <div class="application-summary-card">
             <div class="summary-icon disqualified"><span class="material-symbols-outlined">cancel</span></div>
             <div><span class="summary-label">DISQUALIFIED</span><strong class="red-number"><?= $counts['Disqualified'] ?></strong></div>
@@ -137,11 +301,25 @@ include '../../../Includes/dash_header.php';
 
     <section class="applications-filter-card">
         <div class="filter-group">
+            <label for="applicationSearch">Search</label>
+            <input type="search" id="applicationSearch" placeholder="Student name, email or skill" autocomplete="off">
+        </div>
+        <div class="filter-group">
+            <label for="internshipFilter">Internship</label>
+            <select id="internshipFilter">
+                <option value="all">All Internships</option>
+                <?php foreach ($internshipTitles as $internshipOption): ?>
+                    <option value="<?= htmlspecialchars($internshipOption, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($internshipOption) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="filter-group">
             <label for="statusFilter">Application Status</label>
             <select id="statusFilter">
                 <option value="all">All Statuses</option>
                 <option value="Applied">Applied</option>
-                <option value="Accepted">Accepted</option>
+                <option value="Interviewing">Interviewing</option>
+                <option value="Hired">Hired</option>
                 <option value="Disqualified">Disqualified</option>
             </select>
         </div>
@@ -153,6 +331,10 @@ include '../../../Includes/dash_header.php';
                     <option value="<?= htmlspecialchars($university, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($university) ?></option>
                 <?php endforeach; ?>
             </select>
+        </div>
+        <div class="filter-group">
+            <label>&nbsp;</label>
+            <button type="button" class="export-btn" id="clearFiltersBtn">Clear filters</button>
         </div>
     </section>
 
@@ -166,6 +348,7 @@ include '../../../Includes/dash_header.php';
                     <?php if (!$applications): ?>
                         <tr><td colspan="6" class="applications-empty">No applications found.</td></tr>
                     <?php endif; ?>
+                    <tr id="noMatchRow" hidden><td colspan="6" class="applications-empty">No applications match your filters.</td></tr>
                     <?php foreach ($applications as $application): ?>
                         <?php
                             $name = trim($application['student_name'] ?? 'Student');
@@ -188,7 +371,8 @@ include '../../../Includes/dash_header.php';
                             data-candidate="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>"
                             data-internship="<?= htmlspecialchars($internshipTitle, ENT_QUOTES, 'UTF-8') ?>"
                             data-status="<?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>"
-                            data-university="<?= htmlspecialchars($application['University'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                            data-search="<?= htmlspecialchars(mb_strtolower($name . ' ' . ($application['email'] ?? '') . ' ' . ($application['skills'] ?? '') . ' ' . $internshipTitle, 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>"
+                            data-university="<?= htmlspecialchars(preg_replace('/\s+/u', ' ', trim((string) ($application['University'] ?? ''))), ENT_QUOTES, 'UTF-8') ?>"
                             data-interview-date="<?= htmlspecialchars($interviewDate, ENT_QUOTES, 'UTF-8') ?>"
                             data-interview-time="<?= htmlspecialchars($interviewTime, ENT_QUOTES, 'UTF-8') ?>"
                             data-interview-type="<?= htmlspecialchars($interviewType, ENT_QUOTES, 'UTF-8') ?>"
@@ -204,8 +388,8 @@ include '../../../Includes/dash_header.php';
                             <td><?= htmlspecialchars($date) ?></td>
                             <td>
                                 <div class="status-cell-container">
-                                    <span class="status <?= strtolower($status) ?>"><?= htmlspecialchars($status) ?></span>
-                                    <?php if ($status === 'Accepted' && $interviewDate !== ''): ?>
+                                    <span class="status <?= htmlspecialchars(strtolower(preg_replace('/[^a-z0-9]+/i', '-', $status)), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($status) ?></span>
+                                    <?php if ($status === 'Interviewing' && $interviewDate !== ''): ?>
                                         <div class="interview-slot-tag" title="Interview Scheduled: <?= htmlspecialchars($interviewDate) ?> <?= htmlspecialchars($interviewTime) ?>">
                                             <span class="material-symbols-outlined">event</span>
                                             <span><?= date('M j', strtotime($interviewDate)) ?><?= $interviewTime !== '' ? ' &bull; ' . htmlspecialchars($interviewTime) : '' ?></span>
@@ -223,9 +407,15 @@ include '../../../Includes/dash_header.php';
                                     <a class="action-btn view-btn" href="candidates.php?application_id=<?= $appId ?>" title="View Candidate Details" aria-label="View Candidate Details">
                                         <span class="material-symbols-outlined">visibility</span>
                                     </a>
-                                    <button type="button" class="action-btn status-change-btn" data-trigger-modal="<?= $appId ?>" data-mode="switch" title="Manage Status &amp; Interview" aria-label="Manage Status and Interview">
-                                        <span class="material-symbols-outlined">published_with_changes</span>
-                                    </button>
+                                    <?php if ($status === 'Applied'): ?>
+                                        <button type="button" class="action-btn status-change-btn" data-trigger-modal="<?= $appId ?>" data-mode="switch" title="Application Decision" aria-label="Application Decision"><span class="material-symbols-outlined">published_with_changes</span></button>
+                                    <?php elseif ($status === 'Interviewing' || $status === 'Hired'): ?>
+                                        <a class="action-btn view-btn" href="interviews.php" title="<?= $status === 'Hired' ? 'View hiring decision in Interview Management' : 'Manage Interview' ?>" aria-label="<?= $status === 'Hired' ? 'View in Interview Management' : 'Manage Interview' ?>"><span class="material-symbols-outlined">event</span></a>
+                                    <?php elseif ($status === 'Disqualified' && empty($application['hire_start_date'])): ?>
+                                        <button type="button" class="action-btn status-change-btn" data-trigger-modal="<?= $appId ?>" data-mode="switch" data-can-undo="1" title="Review decision" aria-label="Review decision"><span class="material-symbols-outlined">published_with_changes</span></button>
+                                    <?php else: ?>
+                                        <a class="action-btn view-btn" href="interviews.php" title="Manage in Interview Management" aria-label="Manage in Interview Management"><span class="material-symbols-outlined">event</span></a>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                         </tr>
@@ -233,7 +423,7 @@ include '../../../Includes/dash_header.php';
                 </tbody>
             </table>
         </div>
-        <div class="applications-pagination"><p>Showing <span id="visibleApplicationCount"><?= count($applications) ?></span> of <?= count($applications) ?> applications</p></div>
+        <div class="applications-pagination"><p>Showing <span id="visibleApplicationCount"><?= count($applications) ?></span> matching applications</p><div><button type="button" id="applicationsPrevious" disabled>Previous</button><span id="applicationsPageLabel">Page 1</span><button type="button" id="applicationsNext" disabled>Next</button></div></div>
     </section>
 
     <!-- =========================================================
@@ -254,18 +444,20 @@ include '../../../Includes/dash_header.php';
 
             <form method="POST" id="decisionModalForm">
                 <input type="hidden" name="application_id" id="modalApplicationId" value="0">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                <input type="hidden" name="confirm_application_reset" id="confirmApplicationReset" value="0">
 
                 <div class="modal-body-content">
                     <!-- STATUS TOGGLE CARDS -->
                     <div class="status-toggle-container">
-                        <label class="status-toggle-card" id="cardOptAccepted">
-                            <input type="radio" name="application_decision" value="Accepted" id="radioDecisionAccepted" required>
+                        <label class="status-toggle-card" id="cardOptInterviewing">
+                            <input type="radio" name="application_decision" value="Interviewing" id="radioDecisionInterviewing" required>
                             <div class="card-inner">
                                 <div class="card-icon-box accept-box">
                                     <span class="material-symbols-outlined">event_available</span>
                                 </div>
                                 <div class="card-texts">
-                                    <strong>Accept &amp; Interview</strong>
+                            <strong>Schedule Interview</strong>
                                     <span>Schedule interview time slot</span>
                                 </div>
                             </div>
@@ -280,6 +472,18 @@ include '../../../Includes/dash_header.php';
                                 <div class="card-texts">
                                     <strong>Disqualify</strong>
                                     <span>Provide rejection reason</span>
+                                </div>
+                            </div>
+                        </label>
+                        <label class="status-toggle-card" id="cardOptApplied" hidden>
+                            <input type="radio" name="application_decision" value="Applied" id="radioDecisionApplied" required>
+                            <div class="card-inner">
+                                <div class="card-icon-box">
+                                    <span class="material-symbols-outlined">undo</span>
+                                </div>
+                                <div class="card-texts">
+                                    <strong>Undo decision</strong>
+                                    <span>Return to Applied</span>
                                 </div>
                             </div>
                         </label>
@@ -299,32 +503,30 @@ include '../../../Includes/dash_header.php';
                             </div>
 
                             <div class="form-group-custom">
-                                <label for="modalInterviewTime">Time Slot <span class="req">*</span></label>
-                                <select id="modalInterviewTime" name="interview_time">
-                                    <option value="">Select Time Slot</option>
-                                    <option value="09:00 AM - 09:45 AM">09:00 AM - 09:45 AM</option>
-                                    <option value="10:00 AM - 10:45 AM">10:00 AM - 10:45 AM</option>
-                                    <option value="11:00 AM - 11:45 AM">11:00 AM - 11:45 AM</option>
-                                    <option value="01:30 PM - 02:15 PM">01:30 PM - 02:15 PM</option>
-                                    <option value="02:30 PM - 03:15 PM">02:30 PM - 03:15 PM</option>
-                                    <option value="03:30 PM - 04:15 PM">03:30 PM - 04:15 PM</option>
-                                    <option value="04:30 PM - 05:15 PM">04:30 PM - 05:15 PM</option>
+                                <label for="modalInterviewStartTime">Start Time <span class="req">*</span></label>
+                                <input type="time" id="modalInterviewStartTime" name="interview_start_time" step="900">
+                            </div>
+                        </div>
+
+                        <div class="form-row-2">
+                            <div class="form-group-custom">
+                                <label for="modalInterviewEndTime">End Time <span class="req">*</span></label>
+                                <input type="time" id="modalInterviewEndTime" name="interview_end_time" step="900">
+                            </div>
+                            <div class="form-group-custom">
+                                <label for="modalInterviewType">Interview Method</label>
+                                <select id="modalInterviewType" name="interview_type">
+                                    <option value="Video Interview (Google Meet / Zoom)">Video Interview (Google Meet / Zoom)</option>
+                                    <option value="In-Person Interview">In-Person Interview</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="form-row-2">
                             <div class="form-group-custom">
-                                <label for="modalInterviewType">Interview Format</label>
-                                <select id="modalInterviewType" name="interview_type">
-                                    <option value="Video Interview (Google Meet / Zoom)">Video Interview (Google Meet / Zoom)</option>
-                                    <option value="In-Person Interview">In-Person Interview</option>
-                                </select>
-                            </div>
-
-                            <div class="form-group-custom">
-                                <label for="modalInterviewLink">Meeting Link / Location</label>
-                                <input type="text" id="modalInterviewLink" name="interview_link" placeholder="e.g. meet.google.com/xyz or Room 302">
+                                <label for="modalInterviewLink" id="modalInterviewLinkLabel">Meeting Link (Optional)</label>
+                                <input type="text" id="modalInterviewLink" name="interview_link" placeholder="e.g. meet.google.com/xyz">
+                                <small id="modalInterviewLinkHint">Meeting link will be shared later</small>
                             </div>
                         </div>
 
@@ -345,12 +547,9 @@ include '../../../Includes/dash_header.php';
                             <label for="modalDisqualificationReason">Primary Reason <span class="req">*</span></label>
                             <select id="modalDisqualificationReason" name="disqualification_reason">
                                 <option value="">Select a reason</option>
-                                <option value="Technical skills insufficient">Technical skills insufficient</option>
-                                <option value="Qualifications / GPA mismatch">Qualifications / GPA mismatch</option>
-                                <option value="Schedule / Availability mismatch">Schedule / Availability mismatch</option>
-                                <option value="Position already filled">Position already filled</option>
-                                <option value="Interview performance">Interview performance</option>
-                                <option value="Other">Other</option>
+                                <?php foreach ($disqualifyReasons as $reasonOption): ?>
+                                    <option value="<?= htmlspecialchars($reasonOption) ?>"><?= htmlspecialchars($reasonOption) ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
 
@@ -372,8 +571,23 @@ include '../../../Includes/dash_header.php';
         </div>
     </div>
 
+    <div class="application-modal-overlay" id="undoConfirmationModal" hidden>
+        <section class="application-modal-panel undo-confirmation-panel" role="alertdialog" aria-modal="true" aria-labelledby="undoConfirmationTitle" aria-describedby="undoConfirmationMessage">
+            <div class="application-modal-header">
+                <div>
+                    <span class="modal-badge-label">CONFIRM DECISION CHANGE</span>
+                    <h2 id="undoConfirmationTitle">Undo disqualification?</h2>
+                    <p id="undoConfirmationMessage">Return this application to Applied so you can reconsider the candidate and schedule another interview.</p>
+                </div>
+            </div>
+            <div class="application-modal-footer">
+                <button type="button" class="btn-modal-cancel" id="cancelUndoConfirmation">Keep disqualification</button>
+                <button type="button" class="btn-modal-save" id="confirmUndoApplication">Confirm &amp; Save Decision</button>
+            </div>
+        </section>
+    </div>
+
     <?php include '../../../Includes/company_dashboard_footer.php'; ?>
 </main>
-<script src="../../../Assets/JS/Company/applications.js"></script>
+<script src="../../../Assets/JS/Company/applications.js?v=<?= filemtime(__DIR__ . '/../../../Assets/JS/Company/applications.js') ?>"></script>
 <?php include '../../../Includes/dash_footer.php'; ?>
-

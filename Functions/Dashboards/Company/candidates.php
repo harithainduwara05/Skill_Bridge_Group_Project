@@ -12,36 +12,144 @@ $company = $companyStmt->get_result()->fetch_assoc();
 $applicationId = (int) ($_GET['application_id'] ?? 0);
 $candidate = null;
 
+function companyCandidateApplicationStatus(array $candidate)
+{
+    $status = strtolower(trim((string) ($candidate['application_status'] ?? '')));
+    if (in_array($status, ['disqualified', 'rejected'], true)) return 'Disqualified';
+    if ((int) ($candidate['hire_decision_count'] ?? 0) > 0 || in_array($status, ['hired', 'selected'], true)) return 'Hired';
+    if ((int) ($candidate['active_interview_count'] ?? 0) > 0 && in_array($status, ['accepted', 'shortlisted', 'interviewing', 'interview scheduled'], true)) return 'Interviewing';
+    return 'Applied';
+}
+
 if ($company && $applicationId > 0) {
-    $applicationStmt = $conn->prepare("SELECT s.Email, s.Name, s.University, s.degree, s.year, s.bio, s.profile_image, s.github, s.linkedin, s.website,
-                                               ia.status AS application_status, ia.applied_date, i.title AS internship_title
-                                        FROM internship_applications ia
-                                        INNER JOIN internships i ON i.id = ia.internship_id
-                                        INNER JOIN student s ON s.Email = ia.Email
-                                        WHERE ia.application_id = ? AND TRIM(i.company) = TRIM(?)
-                                        LIMIT 1");
-    $applicationStmt->bind_param('is', $applicationId, $company['Name']);
+    $companyColumnCheck = $conn->query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internships' AND COLUMN_NAME = 'company_email' LIMIT 1");
+    $hasNormalizedCompanySchema = $companyColumnCheck && $companyColumnCheck->num_rows > 0;
+    $applicationColumns = [];
+    $applicationColumnResult = $conn->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internship_applications'");
+    if ($applicationColumnResult) while ($columnRow = $applicationColumnResult->fetch_assoc()) $applicationColumns[$columnRow['COLUMN_NAME']] = true;
+    $applicationSelect = function ($column) use (&$applicationColumns) { return isset($applicationColumns[$column]) ? 'ia.' . $column : 'NULL'; };
+    $interviewColumns = [];
+    $interviewColumnResult = $conn->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internship_interviews'");
+    if ($interviewColumnResult) while ($columnRow = $interviewColumnResult->fetch_assoc()) $interviewColumns[$columnRow['COLUMN_NAME']] = true;
+    $hasScheduledInterviewColumns = isset($interviewColumns['application_id'], $interviewColumns['interview_id'], $interviewColumns['interview_date'], $interviewColumns['interview_time'], $interviewColumns['interview_type']);
+    $activeInterviewSelect = $hasScheduledInterviewColumns
+        ? "(SELECT COUNT(*) FROM internship_interviews iv WHERE iv.application_id = ia.application_id AND iv.interview_id IS NOT NULL AND iv.interview_date IS NOT NULL AND CAST(iv.interview_date AS CHAR) <> '0000-00-00' AND TRIM(COALESCE(iv.interview_time, '')) <> '' AND TRIM(COALESCE(iv.interview_type, '')) <> '')"
+        : '0';
+    $hireDecisionSelect = isset($interviewColumns['application_id'], $interviewColumns['hire_start_date'])
+        ? "(SELECT COUNT(*) FROM internship_interviews ih WHERE ih.application_id = ia.application_id AND ih.hire_start_date IS NOT NULL AND CAST(ih.hire_start_date AS CHAR) NOT IN ('', '0000-00-00'))"
+        : '0';
+    $applicationSql = "SELECT s.Email, s.Name, s.University, s.degree, s.year, s.bio, s.profile_image, s.github, s.linkedin, s.website,
+                              ia.status AS application_status, ia.applied_date, {$activeInterviewSelect} AS active_interview_count, {$hireDecisionSelect} AS hire_decision_count,
+                              " . $applicationSelect('application_title') . " AS application_title, " . $applicationSelect('cover_note') . " AS cover_note,
+                              " . $applicationSelect('relevant_experience') . " AS relevant_experience, " . $applicationSelect('selection_rationale') . " AS selection_rationale,
+                              " . $applicationSelect('resume_file') . " AS resume_file, i.title AS internship_title
+                       FROM internship_applications ia
+                       INNER JOIN internships i ON i.id = ia.internship_id
+                       INNER JOIN student s ON s.Email = ia.Email";
+    if ($hasNormalizedCompanySchema) {
+        $applicationSql .= " WHERE ia.application_id = ? AND TRIM(i.company_email) = TRIM(?)";
+    } else {
+        $applicationSql .= " WHERE ia.application_id = ? AND TRIM(i.company) = TRIM(?)";
+    }
+    $applicationSql .= " LIMIT 1";
+    $applicationStmt = $conn->prepare($applicationSql);
+    $candidateApplicationOwner = $hasNormalizedCompanySchema ? $companyEmail : $company['Name'];
+    $applicationStmt->bind_param('is', $applicationId, $candidateApplicationOwner);
     $applicationStmt->execute();
     $candidate = $applicationStmt->get_result()->fetch_assoc();
+}
+$candidateEmail = $candidate ? (string) $candidate['Email'] : '';
+if ($candidate) $candidate['display_status'] = companyCandidateApplicationStatus($candidate);
+
+// Applicant file access is available only after the application ownership query succeeds.
+if ($candidate && isset($_GET['download']) && $_GET['download'] === 'resume') {
+    $storedPath = trim((string) ($candidate['resume_file'] ?? ''));
+    $relativePath = str_replace('\\', '/', $storedPath);
+    $uploadRoot = realpath(__DIR__ . '/../../../Assets/Uploads/internship_resumes');
+    $filePath = $uploadRoot && $relativePath !== '' && strpos($relativePath, '://') === false && !preg_match('/^(?:[A-Za-z]:|\/)/', $relativePath)
+        ? realpath(__DIR__ . '/../../../' . ltrim($relativePath, '/')) : false;
+    $extension = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
+    if (!$uploadRoot || !$filePath || strpos($filePath, $uploadRoot . DIRECTORY_SEPARATOR) !== 0 || !in_array($extension, ['pdf', 'doc', 'docx'], true)) {
+        http_response_code(404);
+        exit('Resume unavailable.');
+    }
+    $mime = 'application/octet-stream';
+    if (function_exists('finfo_open')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo) { $mime = finfo_file($finfo, $filePath) ?: $mime; finfo_close($finfo); }
+    }
+    $isPdf = $extension === 'pdf' && $mime === 'application/pdf';
+    header('Content-Type: ' . ($isPdf ? 'application/pdf' : 'application/octet-stream'));
+    header('Content-Disposition: ' . ($isPdf ? 'inline' : 'attachment') . '; filename="candidate-resume.' . $extension . '"');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-store, max-age=0');
+    readfile($filePath);
+    exit;
+}
+if ($candidate && isset($_GET['download']) && $_GET['download'] === 'certificate') {
+    $certificateId = (int) ($_GET['certificate_id'] ?? 0);
+    $certificateStmt = $conn->prepare('SELECT certificate_file FROM certificates WHERE certificate_id = ? AND Email = ? LIMIT 1');
+    $certificateStmt->bind_param('is', $certificateId, $candidateEmail);
+    $certificateStmt->execute();
+    $certificateRow = $certificateStmt->get_result()->fetch_assoc();
+    $storedPath = trim((string) ($certificateRow['certificate_file'] ?? ''));
+    $relativePath = str_replace('\\', '/', $storedPath);
+    $certificateRoot = realpath(__DIR__ . '/../../../Assets/Images/Student/Certificate');
+    $filePath = $certificateRoot && $relativePath !== '' && strpos($relativePath, '://') === false && !preg_match('/^(?:[A-Za-z]:|\/)/', $relativePath)
+        ? realpath(__DIR__ . '/../../../' . ltrim($relativePath, '/')) : false;
+    $extension = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
+    if (!$certificateRow || !$certificateRoot || !$filePath || strpos($filePath, $certificateRoot . DIRECTORY_SEPARATOR) !== 0 || !in_array($extension, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], true)) {
+        http_response_code(404);
+        exit('Certificate unavailable.');
+    }
+    $finfo = function_exists('finfo_open') ? finfo_open(FILEINFO_MIME_TYPE) : false;
+    $mime = $finfo ? finfo_file($finfo, $filePath) : '';
+    if ($finfo) finfo_close($finfo);
+    $allowedMimes = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+    if (!isset($allowedMimes[$extension]) || $mime !== $allowedMimes[$extension]) { http_response_code(404); exit('Certificate unavailable.'); }
+    header('Content-Type: ' . $mime);
+    header('Content-Disposition: inline; filename="certificate.' . $extension . '"');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-store, max-age=0');
+    readfile($filePath);
+    exit;
 }
 
 $skills = $projects = $certificates = [];
 if ($candidate) {
-    $email = $candidate['Email'];
+    $email = $candidateEmail;
     $stmt = $conn->prepare('SELECT skill_name, level FROM skills WHERE Email = ? ORDER BY skill_name');
     $stmt->bind_param('s', $email);
     $stmt->execute();
     $skills = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-    $stmt = $conn->prepare('SELECT p.title, p.description, p.category, p.tech_stack, p.company, p.deadline, sp.role, sp.progress, sp.status FROM student_projects sp INNER JOIN projects p ON p.id = sp.project_id WHERE sp.Email = ? ORDER BY sp.student_project_id DESC');
+    $projectColumns = [];
+    $projectColumnResult = $conn->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'projects'");
+    if ($projectColumnResult) while ($columnRow = $projectColumnResult->fetch_assoc()) $projectColumns[$columnRow['COLUMN_NAME']] = true;
+    $categorySelect = isset($projectColumns['category']) ? 'p.category' : (isset($projectColumns['category_id']) ? '(SELECT pc.category_name FROM project_categories pc WHERE pc.category_id = p.category_id)' : 'NULL');
+    $skillTableResult = $conn->query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'project_skills' LIMIT 1");
+    $techSelect = isset($projectColumns['tech_stack']) ? 'p.tech_stack' : ($skillTableResult && $skillTableResult->num_rows > 0 ? "(SELECT GROUP_CONCAT(ps.skill_name ORDER BY ps.skill_name SEPARATOR ', ') FROM project_skills ps WHERE ps.project_id = p.id)" : 'NULL');
+    $stmt = $conn->prepare("SELECT p.title, p.description, {$categorySelect} AS category, {$techSelect} AS tech_stack, sp.role, sp.progress, sp.status FROM student_projects sp INNER JOIN projects p ON p.id = sp.project_id WHERE sp.Email = ? ORDER BY sp.student_project_id DESC");
     $stmt->bind_param('s', $email);
     $stmt->execute();
     $projects = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-    $stmt = $conn->prepare('SELECT certificate_name, issuer, certificate_file, status FROM certificates WHERE Email = ? ORDER BY certificate_id DESC');
+    $certificateStatusCheck = $conn->query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'certificates' AND COLUMN_NAME = 'status' LIMIT 1");
+    $certificateStatusSelect = $certificateStatusCheck && $certificateStatusCheck->num_rows > 0 ? 'status' : 'NULL';
+    $stmt = $conn->prepare("SELECT certificate_id, certificate_name, issuer, certificate_file, {$certificateStatusSelect} AS status FROM certificates WHERE Email = ? ORDER BY certificate_id DESC");
     $stmt->bind_param('s', $email);
     $stmt->execute();
     $certificates = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
+function companyCandidateExternalUrl($value)
+{
+    $value = trim((string) $value);
+    if ($value === '') return '';
+    if (!preg_match('/^https?:\/\//i', $value)) $value = 'https://' . $value;
+    $parts = parse_url($value);
+    if (!$parts || empty($parts['host']) || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true) || !filter_var($parts['host'], FILTER_VALIDATE_IP) && strpos($parts['host'], '.') === false) return '';
+    return $value;
 }
 
 $pageTitle = 'Candidate Details';
@@ -59,7 +167,9 @@ include '../../../Includes/dash_header.php';
         <?php
             $candidateName = trim($candidate['Name'] ?? 'Candidate');
             $nameParts = preg_split('/\s+/', $candidateName, -1, PREG_SPLIT_NO_EMPTY);
-            $initials = strtoupper(substr($nameParts[0] ?? 'C', 0, 1) . substr($nameParts[count($nameParts) - 1] ?? '', 0, 1));
+            $firstInitial = function_exists('mb_substr') ? mb_substr($nameParts[0] ?? 'C', 0, 1, 'UTF-8') : substr($nameParts[0] ?? 'C', 0, 1);
+            $lastInitial = function_exists('mb_substr') ? mb_substr($nameParts[count($nameParts) - 1] ?? '', 0, 1, 'UTF-8') : substr($nameParts[count($nameParts) - 1] ?? '', 0, 1);
+            $initials = strtoupper($firstInitial . $lastInitial);
             $academicYear = trim((string) ($candidate['year'] ?? ''));
             $degree = trim((string) ($candidate['degree'] ?? ''));
         ?>
@@ -71,11 +181,17 @@ include '../../../Includes/dash_header.php';
                     <div class="candidate-info">
                         <h1><?= htmlspecialchars($candidateName) ?></h1>
                         <h3><?= htmlspecialchars($candidate['University'] ?? 'University not provided') ?></h3>
+                        <p><strong>Applied for:</strong> <?= htmlspecialchars($candidate['internship_title'] ?? '') ?> · <strong>Status:</strong> <span class="candidate-status status-<?= strtolower($candidate['display_status']) ?>"><?= htmlspecialchars($candidate['display_status']) ?></span></p>
+                        <?php if (!empty($candidate['application_title'])): ?><p><strong>Application:</strong> <?= htmlspecialchars($candidate['application_title']) ?></p><?php endif; ?>
+                        <?php if (!empty($candidate['cover_note'])): ?><p><strong>Cover note:</strong> <?= nl2br(htmlspecialchars($candidate['cover_note'])) ?></p><?php endif; ?>
+                        <?php if (!empty($candidate['relevant_experience'])): ?><p><strong>Relevant experience:</strong> <?= nl2br(htmlspecialchars($candidate['relevant_experience'])) ?></p><?php endif; ?>
+                        <?php if (!empty($candidate['selection_rationale'])): ?><p><strong>Selection rationale:</strong> <?= nl2br(htmlspecialchars($candidate['selection_rationale'])) ?></p><?php endif; ?>
+                        <?php if (!empty($candidate['resume_file'])): ?><p><a class="candidate-btn candidate-btn-outline" href="candidates.php?application_id=<?= $applicationId ?>&amp;download=resume">View / download submitted CV</a></p><?php endif; ?>
                         <p class="candidate-degree"><?= htmlspecialchars($degree ?: 'Degree not provided') ?><?= $academicYear !== '' ? ' · ' . htmlspecialchars($academicYear) : '' ?></p>
                         <div class="candidate-contact">
                             <span><span class="material-symbols-outlined">mail</span><?= htmlspecialchars($candidate['Email']) ?></span>
                             <?php foreach (['github' => 'GitHub', 'linkedin' => 'LinkedIn', 'website' => 'Website'] as $field => $label): ?>
-                                <?php if (!empty($candidate[$field])): ?><a href="<?= htmlspecialchars($candidate[$field], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($label) ?></a><?php endif; ?>
+                                <?php $externalUrl = companyCandidateExternalUrl($candidate[$field] ?? ''); if ($externalUrl !== ''): ?><a href="<?= htmlspecialchars($externalUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($label) ?></a><?php endif; ?>
                             <?php endforeach; ?>
                         </div>
                         <?php if (!empty($candidate['bio'])): ?><p class="candidate-bio"><?= nl2br(htmlspecialchars($candidate['bio'])) ?></p><?php endif; ?>
@@ -128,9 +244,9 @@ include '../../../Includes/dash_header.php';
             <aside class="candidate-side-column">
                 <section class="resume-card" id="resumePreview">
                     <div class="resume-header">
-                        <div class="resume-heading"><strong>Candidate CV Preview</strong><span class="resume-profile-note">Built from candidate profile</span></div>
+                        <div class="resume-heading"><strong>Candidate CV Preview</strong><span class="resume-profile-note">Profile-generated CV</span></div>
                         <button type="button" class="candidate-btn candidate-btn-outline resume-download-btn" id="downloadCvBtn">
-                            <span class="material-symbols-outlined" aria-hidden="true">download</span>Download CV
+                            <span class="material-symbols-outlined" aria-hidden="true">download</span>Download profile-generated CV
                         </button>
                     </div>
                     <div class="resume-preview"><div class="resume-paper">
@@ -149,7 +265,7 @@ include '../../../Includes/dash_header.php';
                     <div class="certificate-list">
                         <?php foreach ($certificates as $certificate): ?>
                             <div class="certificate-item"><div class="certificate-icon"><span class="material-symbols-outlined">workspace_premium</span></div><div class="certificate-info"><strong><?= htmlspecialchars($certificate['certificate_name'] ?? 'Certificate') ?></strong><span><?= htmlspecialchars($certificate['issuer'] ?? 'Issuer not provided') ?><?= !empty($certificate['status']) ? ' · ' . htmlspecialchars($certificate['status']) : '' ?></span></div>
-                                <?php if (!empty($certificate['certificate_file'])): ?><a href="<?= htmlspecialchars('../../../' . ltrim($certificate['certificate_file'], '/\\'), ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" aria-label="Open certificate"><span class="material-symbols-outlined">open_in_new</span></a><?php endif; ?>
+                                <?php if (!empty($certificate['certificate_file'])): ?><a href="candidates.php?application_id=<?= $applicationId ?>&amp;download=certificate&amp;certificate_id=<?= (int) $certificate['certificate_id'] ?>" target="_blank" rel="noopener noreferrer" aria-label="Open certificate"><span class="material-symbols-outlined">open_in_new</span></a><?php endif; ?>
                             </div>
                         <?php endforeach; ?>
                         <?php if (!$certificates): ?><p class="candidate-empty">No certificates listed.</p><?php endif; ?>

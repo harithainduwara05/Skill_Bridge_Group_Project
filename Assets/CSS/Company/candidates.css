@@ -1305,3 +1305,8 @@
         padding: 16px;
     }
 }
+.candidate-status { display:inline-flex; align-items:center; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+.candidate-status.status-applied { background:#dbeafe; color:#1d4ed8; }
+.candidate-status.status-interviewing { background:#ffedd5; color:#c2410c; }
+.candidate-status.status-hired { background:#dcfce7; color:#15803d; }
+.candidate-status.status-disqualified { background:#fee2e2; color:#dc2626; }

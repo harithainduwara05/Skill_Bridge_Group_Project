@@ -6,51 +6,68 @@ require_role('company');
 $user = current_user();
 $companyEmail = $user['email'] ?? $user['Email'] ?? '';
 $companyManager = new CompanyManager($conn);
-$company = $companyManager->getCompany($companyEmail);
+$company = $companyManager->getDashboardCompanyProfile($companyEmail);
 
 if (!$company) {
     die('Company profile not found.');
 }
 
 $companyName = $company['Name'];
-$dashboardCounts = $companyManager->getDashboardCounts($companyName);
-$companyApplicationCount = $dashboardCounts['total_applications'];
-$recentApplications = $companyManager->getRecentApplications($companyName, 50);
-$recentApplications = array_values(array_filter($recentApplications, function ($application) {
-    return !in_array(strtolower(trim($application['status'] ?? '')), ['interviewing', 'hired'], true);
-}));
-$recentApplications = array_slice($recentApplications, 0, 4);
-$recentApplications = array_map(function ($application) {
-    $rawStatus = strtolower(trim($application['status'] ?? ''));
-    if (in_array($rawStatus, ['accepted', 'shortlisted', 'shortlist', 'selected'], true)) {
-        $application['display_status'] = 'Accepted';
-    } elseif (in_array($rawStatus, ['disqualified', 'rejected'], true)) {
-        $application['display_status'] = 'Disqualified';
-    } else {
-        $application['display_status'] = 'Applied';
+$dashboardCounts = $companyManager->getDashboardCounts($companyEmail, $companyName);
+$recentApplications = $companyManager->getRecentApplications($companyEmail, $companyName, 4);
+$recentInternships = $companyManager->getRecentInternships($companyEmail, $companyName, 6);
+$upcomingInterviews = $companyManager->getUpcomingDashboardInterviews($companyEmail, $companyName, 4);
+
+function companyDashboardApplicationStatus(array $application)
+{
+    $status = strtolower(trim((string) ($application['status'] ?? '')));
+    if (in_array($status, ['disqualified', 'rejected'], true)) return 'Disqualified';
+    $hireDate = trim((string) ($application['hire_start_date'] ?? ''));
+    $hireDateObject = $hireDate !== '' ? DateTime::createFromFormat('!Y-m-d', $hireDate) : false;
+    $hireDateErrors = DateTime::getLastErrors();
+    $validHireDate = $hireDateObject && (!$hireDateErrors || (!$hireDateErrors['warning_count'] && !$hireDateErrors['error_count'])) && $hireDateObject->format('Y-m-d') === $hireDate;
+    if ($validHireDate || in_array($status, ['hired', 'selected'], true)) return 'Hired';
+    $interviewDate = trim((string) ($application['interview_date'] ?? ''));
+    $interviewDateObject = $interviewDate !== '' ? DateTime::createFromFormat('!Y-m-d', $interviewDate) : false;
+    $interviewDateErrors = DateTime::getLastErrors();
+    $validInterviewDate = $interviewDateObject && (!$interviewDateErrors || (!$interviewDateErrors['warning_count'] && !$interviewDateErrors['error_count'])) && $interviewDateObject->format('Y-m-d') === $interviewDate;
+    $hasValidInterview = !empty($application['interview_id']) && $validInterviewDate
+        && trim((string) ($application['interview_time'] ?? '')) !== ''
+        && trim((string) ($application['interview_type'] ?? '')) !== '';
+    if ($hasValidInterview && in_array($status, ['accepted', 'shortlisted', 'interviewing', 'interview scheduled'], true)) return 'Interviewing';
+    return 'Applied';
+}
+
+function companyDashboardInternshipStatus(array $internship)
+{
+    $storedStatus = strtolower(trim((string) ($internship['stored_status'] ?? '')));
+    $deadline = trim((string) ($internship['deadline_date'] ?? ''));
+    $today = (new DateTimeImmutable('today', new DateTimeZone('Asia/Colombo')))->format('Y-m-d');
+    $deadlineTimestamp = $deadline !== '' ? strtotime($deadline) : false;
+    $deadlineActive = $deadlineTimestamp !== false && date('Y-m-d', $deadlineTimestamp) >= $today;
+    if (in_array($storedStatus, ['active', 'closed', 'suspended', 'terminated'], true)) {
+        if ($storedStatus === 'active' && $deadlineActive) return 'Active';
+        return in_array($storedStatus, ['suspended', 'terminated'], true) ? ucfirst($storedStatus) : 'Closed';
     }
-    return $application;
-}, $recentApplications);
-$recentInternships = $companyManager->getRecentInternships($companyName);
-$interviewQueue = $companyManager->getInterviewQueue($companyName);
-$conversionRate = $dashboardCounts['total_applications'] > 0
-    ? round(($dashboardCounts['accepted'] / $dashboardCounts['total_applications']) * 100)
-    : 0;
-$hiringGoal = 20;
-$hiringProgress = min(100, round(($dashboardCounts['hired'] / $hiringGoal) * 100));
+    return $deadlineActive ? 'Active' : 'Closed';
+}
+
+foreach ($recentApplications as &$application) $application['display_status'] = companyDashboardApplicationStatus($application);
+unset($application);
+foreach ($recentInternships as &$internship) $internship['display_status'] = companyDashboardInternshipStatus($internship);
+unset($internship);
+
+$company_display_name = trim((string) $company['Name']);
+$companyLogo = basename((string) ($company['profile_img'] ?? ''));
+$companyLogoPath = __DIR__ . '/../../../Assets/Images/Company/' . $companyLogo;
+$companyLogoExists = $companyLogo !== '' && is_file($companyLogoPath);
+$companyLogoUrl = $companyLogoExists ? '../../../Assets/Images/Company/' . rawurlencode($companyLogo) : '';
 
 // Company dashboard styles are isolated from the student and organization dashboards.
-$extra_css = '<link rel="stylesheet" href="../../../Assets/CSS/Company/dashboard.css">';
+$extra_css = '<link rel="stylesheet" href="../../../Assets/CSS/Company/dashboard.css?v=' . filemtime(__DIR__ . '/../../../Assets/CSS/Company/dashboard.css') . '">';
 include "../../../Includes/company_sidebar.php";
 include "../../../Includes/dash_header.php";
-
-$company_display_name = (!empty($name) && $name !== 'User') ? $name : ($user['username'] ?? $user['Name'] ?? 'ABC Technologies');
-$companyImageExists = !empty($image) && file_exists(
-    __DIR__ . '/../../../Assets/Images/Company/' . basename($image)
-);
 ?>
-
-<link rel="stylesheet" href="../../../Assets/CSS/Company/dashboard.css?v=<?php echo time(); ?>">
 
 <style>
     body.company-boost-modal-open { overflow: hidden; }
@@ -79,8 +96,8 @@ $companyImageExists = !empty($image) && file_exists(
 
             <div class="company-badge-card">
                 <div class="company-logo-badge">
-                    <?php if (!empty($image_src) && $companyImageExists): ?>
-                        <img src="<?php echo $image_src; ?>?v=<?php echo time(); ?>" alt="Company Logo" style="width:100%;height:100%;border-radius:12px;object-fit:cover;">
+                    <?php if ($companyLogoExists): ?>
+                        <img src="<?= htmlspecialchars($companyLogoUrl, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($company_display_name, ENT_QUOTES, 'UTF-8') ?> logo" style="width:100%;height:100%;border-radius:12px;object-fit:cover;">
                     <?php else: ?>
                         <span class="material-symbols-outlined">corporate_fare</span>
                     <?php endif; ?>
@@ -88,15 +105,12 @@ $companyImageExists = !empty($image) && file_exists(
                 <div class="company-badge-info">
                     <div class="company-badge-name">
                         <h3><?php echo htmlspecialchars($company_display_name); ?></h3>
-                        <span class="verified-icon material-symbols-outlined" title="Verified Employer">verified</span>
+                        <?php if (strtolower(trim((string) ($company['Status'] ?? ''))) === 'verified'): ?><span class="verified-icon material-symbols-outlined" title="Verified employer">verified</span><?php endif; ?>
                     </div>
                     <div class="company-badge-meta">
-                        <span class="meta-tag">
-                            <span class="material-symbols-outlined">location_on</span> San Francisco, CA
-                        </span>
-                        <span class="meta-tag">
-                            <span class="material-symbols-outlined">group</span> 500-1000 Employees
-                        </span>
+                        <?php if (!empty($company['location'])): ?><span class="meta-tag"><span class="material-symbols-outlined">location_on</span><?= htmlspecialchars($company['location']) ?></span><?php endif; ?>
+                        <?php if (!empty($company['companytype'])): ?><span class="meta-tag"><span class="material-symbols-outlined">business</span><?= htmlspecialchars($company['companytype']) ?></span><?php endif; ?>
+                        <?php if (!empty($company['website'])): ?><span class="meta-tag"><span class="material-symbols-outlined">language</span><?= htmlspecialchars($company['website']) ?></span><?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -109,7 +123,7 @@ $companyImageExists = !empty($image) && file_exists(
                     <div class="stat-icon-box navy">
                         <span class="material-symbols-outlined">work</span>
                     </div>
-                    <span class="stat-badge green">+2 this week</span>
+                    <span class="stat-meta-text">Currently open</span>
                 </div>
                 <div class="stat-label">Active Internships</div>
                 <div class="stat-value"><?= $dashboardCounts['active_internships'] ?></div>
@@ -121,22 +135,21 @@ $companyImageExists = !empty($image) && file_exists(
                     <div class="stat-icon-box amber">
                         <span class="material-symbols-outlined">description</span>
                     </div>
-                    <span class="stat-badge amber">+42 new</span>
+                    <span class="stat-meta-text">Across all internships</span>
                 </div>
                 <div class="stat-label">Total Applications</div>
                 <div class="stat-value"><?= $dashboardCounts['total_applications'] ?></div>
             </div>
 
-            <!--Accepted -->
             <div class="company-stat-card accent-blue">
                 <div class="stat-top-row">
                     <div class="stat-icon-box blue">
                         <span class="material-symbols-outlined">how_to_reg</span>
                     </div>
-                    <span class="stat-meta-text"><?= $conversionRate ?>% conversion</span>
+                    <span class="stat-meta-text">Active interview records</span>
                 </div>
-                <div class="stat-label">Accepted</div>
-                <div class="stat-value"><?= $dashboardCounts['accepted'] ?></div>
+                <div class="stat-label">Interviewing Candidates</div>
+                <div class="stat-value"><?= $dashboardCounts['interviewing_candidates'] ?></div>
             </div>
 
             <!--Interviews -->
@@ -145,10 +158,10 @@ $companyImageExists = !empty($image) && file_exists(
                     <div class="stat-icon-box brown">
                         <span class="material-symbols-outlined">calendar_today</span>
                     </div>
-                    <span class="stat-meta-text">Interview pipeline</span>
+                    <span class="stat-meta-text">Final hiring decisions</span>
                 </div>
-                <div class="stat-label">Interviews</div>
-                <div class="stat-value"><?= $dashboardCounts['interviews'] ?></div>
+                <div class="stat-label">Hired Candidates</div>
+                <div class="stat-value"><?= $dashboardCounts['hired_candidates'] ?></div>
             </div>
         </div>
 
@@ -165,31 +178,42 @@ $companyImageExists = !empty($image) && file_exists(
                     </div>
                     <div class="table-responsive">
                         <table class="company-table">
+                            <colgroup>
+                                <col class="candidate-column">
+                                <col class="university-column">
+                                <col class="position-column">
+                                <col class="applied-date-column">
+                                <col class="status-column">
+                            </colgroup>
                             <thead>
                                 <tr>
                                     <th>Candidate</th>
                                     <th>University</th>
                                     <th>Position</th>
+                                    <th>Applied Date</th>
                                     <th>Status</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php if (!$recentApplications): ?>
-                                    <tr><td colspan="4" class="dashboard-empty-row">No recent applications yet.</td></tr>
+                                    <tr><td colspan="5" class="dashboard-empty-row">No applications have been submitted to your internships yet.</td></tr>
                                 <?php endif; ?>
                                 <?php foreach ($recentApplications as $application): ?>
                                     <?php
                                         $candidateName = trim($application['student_name'] ?? 'Candidate');
                                         $nameParts = preg_split('/\s+/', $candidateName, -1, PREG_SPLIT_NO_EMPTY);
-                                        $initials = strtoupper(substr($nameParts[0] ?? 'C', 0, 1) . substr($nameParts[count($nameParts) - 1] ?? '', 0, 1));
+                                        $firstInitial = function_exists('mb_substr') ? mb_substr($nameParts[0] ?? 'C', 0, 1, 'UTF-8') : substr($nameParts[0] ?? 'C', 0, 1);
+                                        $lastInitial = function_exists('mb_substr') ? mb_substr($nameParts[count($nameParts) - 1] ?? '', 0, 1, 'UTF-8') : substr($nameParts[count($nameParts) - 1] ?? '', 0, 1);
+                                        $initials = strtoupper($firstInitial . $lastInitial);
                                         $statusClass = strtolower($application['display_status']);
                                         $profileImage = basename($application['profile_image'] ?? '');
                                         $profileImagePath = __DIR__ . '/../../../Assets/Images/Student/' . $profileImage;
                                     ?>
                                     <tr>
-                                        <td><div class="candidate-cell"><?php if ($profileImage !== '' && is_file($profileImagePath)): ?><img class="candidate-avatar" src="../../../Assets/Images/Student/<?= rawurlencode($profileImage) ?>" alt="<?= htmlspecialchars($candidateName, ENT_QUOTES, 'UTF-8') ?>"><?php else: ?><div class="candidate-avatar-placeholder"><?= htmlspecialchars($initials) ?></div><?php endif; ?><span class="candidate-name"><?= htmlspecialchars($candidateName) ?></span></div></td>
+                                        <td><div class="candidate-cell"><?php if ($profileImage !== '' && is_file($profileImagePath)): ?><img class="candidate-avatar" src="../../../Assets/Images/Student/<?= rawurlencode($profileImage) ?>" alt="<?= htmlspecialchars($candidateName, ENT_QUOTES, 'UTF-8') ?>"><?php else: ?><div class="candidate-avatar-placeholder"><?= htmlspecialchars($initials) ?></div><?php endif; ?><a class="candidate-name" href="candidates.php?application_id=<?= (int) $application['application_id'] ?>"><?= htmlspecialchars($candidateName) ?></a></div></td>
                                         <td class="univ-cell"><?= htmlspecialchars($application['University'] ?? '-') ?></td>
                                         <td class="position-cell"><?= htmlspecialchars($application['title'] ?? '-') ?></td>
+                                        <td><?= !empty($application['applied_date']) ? htmlspecialchars(date('M j, Y', strtotime($application['applied_date']))) : '—' ?></td>
                                         <td><span class="status-pill status-<?= htmlspecialchars($statusClass) ?>"><?= htmlspecialchars($application['display_status']) ?></span></td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -213,57 +237,26 @@ $companyImageExists = !empty($image) && file_exists(
                     </div>
 
                     <div class="interviews-list">
-                        <!-- Interview 1 -->
-                        <div class="interview-item">
-                            <div class="interview-date-box">
-                                <span class="date-day">24</span>
-                                <span class="date-month">OCT</span>
-                            </div>
-                            <div class="interview-info">
-                                <h4>Interview with Maya Sharma</h4>
-                                <div class="interview-time">10:00 AM - 11:00 AM (Video Call)</div>
-                                <div class="interview-person">
-                                    <img class="interviewer-avatar" src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=80&auto=format&fit=crop&q=80" alt="Alex Rivera" onerror="this.style.display='none'">
-                                    <span>Interviewer: Alex Rivera</span>
+                        <?php if (!$upcomingInterviews): ?>
+                            <div class="dashboard-empty-state"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><p>No upcoming interviews are scheduled.</p></div>
+                        <?php endif; ?>
+                        <?php foreach ($upcomingInterviews as $interview): ?>
+                            <?php $interviewDate = DateTime::createFromFormat('!Y-m-d', (string) $interview['interview_date']); ?>
+                            <a class="interview-item" href="interviews.php" aria-label="Manage interview with <?= htmlspecialchars($interview['student_name'], ENT_QUOTES, 'UTF-8') ?>">
+                                <div class="interview-date-box">
+                                    <span class="date-day"><?= $interviewDate ? $interviewDate->format('d') : '--' ?></span>
+                                    <span class="date-month"><?= $interviewDate ? strtoupper($interviewDate->format('M')) : 'TBA' ?></span>
                                 </div>
-                            </div>
-                        </div>
-
-                        <!-- Interview 2 -->
-                        <div class="interview-item">
-                            <div class="interview-date-box">
-                                <span class="date-day">24</span>
-                                <span class="date-month">OCT</span>
-                            </div>
-                            <div class="interview-info">
-                                <h4>Interview with David Chen</h4>
-                                <div class="interview-time">02:30 PM - 03:30 PM (Office HQ)</div>
-                                <div class="interview-person">
-                                    <img class="interviewer-avatar" src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=80&auto=format&fit=crop&q=80" alt="Sarah Lee" onerror="this.style.display='none'">
-                                    <span>Interviewer: Sarah Lee</span>
+                                <div class="interview-info">
+                                    <h4><?= htmlspecialchars($interview['student_name']) ?></h4>
+                                    <div class="interview-time"><?= htmlspecialchars($interview['internship_title']) ?></div>
+                                    <div class="interview-time"><?= htmlspecialchars($interview['interview_time']) ?> · <?= htmlspecialchars($interview['interview_type']) ?></div>
                                 </div>
-                            </div>
-                        </div>
-
-                        <!-- Interview 3 -->
-                        <div class="interview-item">
-                            <div class="interview-date-box">
-                                <span class="date-day">25</span>
-                                <span class="date-month">OCT</span>
-                            </div>
-                            <div class="interview-info">
-                                <h4>Panel Interview: 3 Candidates</h4>
-                                <div class="interview-time">09:00 AM - 12:00 PM (Conference B)</div>
-                                <div class="avatar-stack">
-                                    <img class="stack-avatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=60&auto=format&fit=crop&q=80" alt="Candidate 1">
-                                    <img class="stack-avatar" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=60&auto=format&fit=crop&q=80" alt="Candidate 2">
-                                    <img class="stack-avatar" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=60&auto=format&fit=crop&q=80" alt="Candidate 3">
-                                </div>
-                            </div>
-                        </div>
+                            </a>
+                        <?php endforeach; ?>
                     </div>
 
-                    <a href="internships.php" class="view-all-schedule-btn">View All Schedule</a>
+                    <a href="interviews.php" class="view-all-schedule-btn">View All Interviews</a>
                 </div>
 
             </div>
@@ -284,50 +277,34 @@ $companyImageExists = !empty($image) && file_exists(
                 </div>
             </div>
 
-            <div class="internships-grid">
-                <!-- Internship Card 1 -->
-                <div class="internship-card">
-                    <div class="internship-card-top">
-                        <div class="internship-icon-box navy">
-                            <span class="material-symbols-outlined">terminal</span>
-                        </div>
-                        <span class="status-pill status-active">Active</span>
-                    </div>
-                    <div class="internship-card-info">
-                        <h3>Full Stack Developer</h3>
-                        <p>Building next-generation enterprise tools using React, Node.js, and modern cloud architectures...</p>
-                    </div>
-                    <div class="internship-card-footer">
-                        <span class="internship-meta-item">
-                            <span class="material-symbols-outlined">group</span> 12 Applicants
-                        </span>
-                        <span class="internship-meta-item">
-                            <span class="material-symbols-outlined">schedule</span> 3 Days left
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Internship Card 2 -->
-                <div class="internship-card">
-                    <div class="internship-card-top">
-                        <div class="internship-icon-box orange">
-                            <span class="material-symbols-outlined">bar_chart</span>
-                        </div>
-                        <span class="status-pill status-active">Active</span>
-                    </div>
-                    <div class="internship-card-info">
-                        <h3>Data Science Intern</h3>
-                        <p>Analyzing complex recruitment datasets to optimize talent pipeline performance and predictive models...</p>
-                    </div>
-                    <div class="internship-card-footer">
-                        <span class="internship-meta-item">
-                            <span class="material-symbols-outlined">group</span> 85 Applicants
-                        </span>
-                        <span class="internship-meta-item">
-                            <span class="material-symbols-outlined">schedule</span> 1 Week left
-                        </span>
-                    </div>
-                </div>
+            <div class="internships-grid" id="dashboardInternshipsGrid">
+                <?php if (!$recentInternships): ?>
+                    <div class="dashboard-empty-state internship-empty-state"><span class="material-symbols-outlined" aria-hidden="true">work_off</span><p>You have not posted any internships yet.</p><a href="internships.php">Manage internships</a></div>
+                <?php endif; ?>
+                <?php foreach ($recentInternships as $index => $internship): ?>
+                    <?php
+                        $internshipStatusClass = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $internship['display_status']));
+                        $deadlineRaw = trim((string) ($internship['deadline_date'] ?? ''));
+                        $deadlineTimestamp = $deadlineRaw !== '' ? strtotime($deadlineRaw) : false;
+                        $deadlineLabel = $deadlineTimestamp !== false ? date('M j, Y', $deadlineTimestamp) : 'No deadline set';
+                    ?>
+                    <a class="internship-card-link" href="internships.php" aria-label="Manage internship <?= htmlspecialchars($internship['title'], ENT_QUOTES, 'UTF-8') ?>">
+                        <article class="internship-card">
+                            <div class="internship-card-top">
+                                <div class="internship-icon-box <?= $index % 2 === 0 ? 'navy' : 'orange' ?>"><span class="material-symbols-outlined" aria-hidden="true"><?= $index % 2 === 0 ? 'work' : 'business_center' ?></span></div>
+                                <span class="status-pill internship-status-<?= htmlspecialchars($internshipStatusClass, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($internship['display_status']) ?></span>
+                            </div>
+                            <div class="internship-card-info">
+                                <h3><?= htmlspecialchars($internship['title']) ?></h3>
+                                <p><?= htmlspecialchars(trim((string) ($internship['description'] ?? '')) ?: 'No description provided.') ?></p>
+                            </div>
+                            <div class="internship-card-footer">
+                                <span class="internship-meta-item"><span class="material-symbols-outlined" aria-hidden="true">group</span><?= (int) $internship['applicant_count'] ?> applicants</span>
+                                <span class="internship-meta-item"><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Deadline <?= htmlspecialchars($deadlineLabel) ?></span>
+                            </div>
+                        </article>
+                    </a>
+                <?php endforeach; ?>
             </div>
         </div>
 

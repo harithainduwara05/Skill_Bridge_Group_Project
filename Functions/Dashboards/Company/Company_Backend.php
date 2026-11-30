@@ -10,12 +10,17 @@ class CompanyDB
         $this->conn = $conn;
     }
 
-    private function runQuery($sql, $types = "", ...$params)
+    private function runQuery($sql, $types = "")
     {
+        $params = array_slice(func_get_args(), 2);
         $stmt = $this->conn->prepare($sql);
         if ($stmt) {
             if ($types && !empty($params)) {
-                $stmt->bind_param($types, ...$params);
+                $bindArgs = array($types);
+                foreach ($params as $key => $value) {
+                    $bindArgs[] = &$params[$key];
+                }
+                call_user_func_array(array($stmt, 'bind_param'), $bindArgs);
             }
             $stmt->execute();
             return $stmt->get_result();
@@ -23,11 +28,16 @@ class CompanyDB
         return false;
     }
 
-    private function runAction($sql, $types, ...$params)
+    private function runAction($sql, $types)
     {
+        $params = array_slice(func_get_args(), 2);
         $stmt = $this->conn->prepare($sql);
         if ($stmt) {
-            $stmt->bind_param($types, ...$params);
+            $bindArgs = array($types);
+            foreach ($params as $key => $value) {
+                $bindArgs[] = &$params[$key];
+            }
+            call_user_func_array(array($stmt, 'bind_param'), $bindArgs);
             return $stmt->execute();
         }
         return false;
