@@ -20,20 +20,26 @@ class ComplaintManagement extends AdminDB
 
     public function getUrgentComplaints($limit = 3)
     {
-        $sql = "SELECT * FROM complain 
-                WHERE status != 'DISMISSED' 
+        $sql = "SELECT c.*, LOWER(u.role) AS role 
+                FROM complain c
+                LEFT JOIN user u ON c.email = u.Email
+                WHERE c.status != 'DISMISSED' 
                 ORDER BY 
-                    CASE priority 
+                    CASE c.priority 
                         WHEN 'URGENT' THEN 1 
                         WHEN 'HIGH' THEN 2 
                         WHEN 'MEDIUM' THEN 3 
                         WHEN 'LOW' THEN 4 
                         ELSE 5 
                     END ASC, 
-                    create_at DESC, 
-                    id DESC 
+                    c.create_at DESC, 
+                    c.id DESC 
                 LIMIT ?";
-        return $this->runQuery($sql, "i", $limit)->fetch_all(MYSQLI_ASSOC);
+        $complaints = $this->runQuery($sql, "i", $limit)->fetch_all(MYSQLI_ASSOC);
+        foreach ($complaints as &$cmp) {
+            $this->populateUserDetails($cmp);
+        }
+        return $complaints;
     }
 
     public function dismissComplaint($id)

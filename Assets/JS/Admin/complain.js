@@ -194,6 +194,8 @@ function initComplaintManagement() {
         AdminCore.modal.open(detailModal);
     }
 
+    window.openComplaintDetailModal = openDetailModal;
+
     function syncModalActionButton() {
         const statusSelect    = document.getElementById('modalStatusSelect');
         const btnSubmitAction = document.getElementById('modalBtnSubmitAction');
@@ -362,7 +364,11 @@ function initComplaintManagement() {
                     if (newStatus === 'DISMISSED')  feedbackMsg = `Complaint #${complaintId} dismissed with explanation.`;
 
                     AdminCore.toast(feedbackMsg, 'success');
-                    applyFilters(false);
+                    if (tableBody) {
+                        applyFilters(false);
+                    } else {
+                        setTimeout(() => window.location.reload(), 800);
+                    }
                 } else {
                     AdminCore.toast(result.message || 'Failed to update complaint status.', 'error');
                 }
