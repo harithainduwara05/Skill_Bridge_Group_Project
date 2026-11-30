@@ -240,7 +240,8 @@ CREATE TABLE `internships` (
   `responsibilities` text DEFAULT NULL,
   `benefits` text DEFAULT NULL,
   `supporting_document` varchar(255) DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `status` varchar(50) NOT NULL DEFAULT 'Active'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -271,7 +272,8 @@ CREATE TABLE `internship_applications` (
   `selection_rationale` text DEFAULT NULL,
   `resume_file` varchar(255) DEFAULT NULL,
   `status` varchar(50) DEFAULT 'Pending',
-  `applied_date` date DEFAULT (curdate())
+  `applied_date` date DEFAULT (curdate()),
+  `disqualification_reason` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -324,7 +326,13 @@ CREATE TABLE `internship_interviews` (
   `interview_type` varchar(100) DEFAULT NULL,
   `interview_link` varchar(255) DEFAULT NULL,
   `interview_notes` text DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `hire_start_date` date DEFAULT NULL,
+  `hire_stipend` varchar(100) DEFAULT NULL,
+  `hire_note` text DEFAULT NULL,
+  `disqualification_category` varchar(100) DEFAULT NULL,
+  `disqualification_feedback` text DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -1794,7 +1802,8 @@ ALTER TABLE `internship_industries`
 --
 ALTER TABLE `internship_interviews`
   ADD PRIMARY KEY (`interview_id`),
-  ADD KEY `idx_internship_interviews_application` (`application_id`);
+  ADD KEY `idx_internship_interviews_application` (`application_id`),
+  ADD UNIQUE KEY `uq_interview_application` (`application_id`);
 
 --
 -- Indexes for table `internship_moderation_logs`

@@ -29,7 +29,7 @@ switch ($userRole) {
         $dashboardUrl = '/Skill_Bridge_Group_Project/Functions/Organization/dashboard.php';
         break;
     case 'company':
-        $dashboardUrl = '/Skill_Bridge_Group_Project/Functions/Company/dashboard.php';
+        $dashboardUrl = '/Skill_Bridge_Group_Project/Functions/Dashboards/Company/dashboard.php';
         break;
 }
 

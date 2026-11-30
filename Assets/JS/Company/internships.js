@@ -57,31 +57,43 @@
     }
 })();
 
-/* Optional-note reactivation request dialog */
+/* Reactivation request confirmation dialog */
 (function () {
     const modal = document.getElementById("reactivationRequestModal");
     const form = document.getElementById("reactivationRequestForm");
     const internshipId = document.getElementById("reactivationInternshipId");
-    const note = document.getElementById("reactivationRequestNote");
+    const internshipTitle = document.getElementById("reactivationInternshipTitle");
     const submitButton = document.getElementById("sendReactivationRequest");
     if (!modal || !form || !internshipId) return;
 
     let previouslyFocused = null;
+    let submitting = false;
+    let closeTimer = null;
+
     function openModal(button) {
+        if (submitting || button.disabled) return;
+        window.clearTimeout(closeTimer);
+        modal.classList.remove("is-closing");
         previouslyFocused = button;
         internshipId.value = button.dataset.internshipId || "";
-        if (note) note.value = "";
+        if (internshipTitle) internshipTitle.textContent = button.dataset.internshipTitle || "Internship opportunity";
         modal.hidden = false;
         modal.setAttribute("aria-hidden", "false");
         document.body.classList.add("internship-modal-open");
-        modal.querySelector("textarea")?.focus();
+        modal.querySelector("[data-reactivation-close]")?.focus();
     }
 
     function closeModal() {
-        modal.hidden = true;
+        if (submitting || modal.hidden || modal.classList.contains("is-closing")) return;
         modal.setAttribute("aria-hidden", "true");
-        document.body.classList.remove("internship-modal-open");
-        previouslyFocused?.focus();
+        modal.classList.add("is-closing");
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        closeTimer = window.setTimeout(function () {
+            modal.hidden = true;
+            modal.classList.remove("is-closing");
+            document.body.classList.remove("internship-modal-open");
+            previouslyFocused?.focus();
+        }, reduceMotion ? 0 : 190);
     }
 
     document.querySelectorAll("[data-open-reactivation-modal]").forEach(function (button) {
@@ -91,17 +103,43 @@
         button.addEventListener("click", closeModal);
     });
     document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && !modal.hidden) closeModal();
+        if (modal.hidden || modal.classList.contains("is-closing")) return;
+        if (event.key === "Escape") {
+            event.preventDefault();
+            closeModal();
+            return;
+        }
+        if (event.key === "Tab") {
+            const focusable = Array.from(modal.querySelectorAll("button:not(:disabled):not([hidden]), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])"))
+                .filter(function (element) { return element.offsetParent !== null; });
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
     });
     form.addEventListener("submit", function (event) {
-        if (!internshipId.value) {
+        if (submitting || !internshipId.value) {
             event.preventDefault();
             return;
         }
+        submitting = true;
         if (submitButton) {
             submitButton.disabled = true;
             submitButton.setAttribute("aria-disabled", "true");
+            submitButton.classList.add("is-loading");
+            submitButton.querySelector(".request-submit-icon")?.setAttribute("hidden", "hidden");
+            submitButton.querySelector(".request-submit-spinner")?.removeAttribute("hidden");
+            const label = submitButton.querySelector(".request-submit-label");
+            if (label) label.textContent = "Submitting...";
         }
+        modal.querySelectorAll("[data-reactivation-close]").forEach(function (button) { button.disabled = true; });
     });
 })();
 
@@ -111,18 +149,42 @@
     if (!modal) return;
     const reasonText = document.getElementById("adminReasonText");
     const reasonTitle = document.getElementById("adminReasonTitle");
+    const reasonDate = document.getElementById("adminReasonDate");
+    const reactivationStatus = document.getElementById("adminReactivationStatus");
     const fixButton = document.getElementById("fixSuspendedInternship");
     let editButton = null;
+    let previousFocus = null;
 
     document.querySelectorAll("[data-admin-reason]").forEach(function (button) {
         button.addEventListener("click", function () {
+            previousFocus = button;
             editButton = button.closest(".action-buttons")?.querySelector("[data-edit-internship]") || null;
             reasonText.textContent = button.dataset.adminReason || "No reason was provided by the administrator.";
             reasonTitle.textContent = button.dataset.reasonTitle || "Admin Reason";
+            const requestStatus = (button.dataset.reactivationStatus || "").trim();
+            reactivationStatus.textContent = "Reactivation request: " + (requestStatus || "Not requested");
+            const decisionAt = button.dataset.moderationDate || "";
+            if (decisionAt) {
+                const date = new Date(decisionAt.replace(" ", "T"));
+                if (!Number.isNaN(date.getTime())) {
+                    let label = "Decision recorded " + date.toLocaleDateString();
+                    if (button.dataset.moderationStatus === "Suspended") {
+                        const graceEnd = new Date(date);
+                        graceEnd.setDate(graceEnd.getDate() + 7);
+                        label += " · 7-day review window ends " + graceEnd.toLocaleDateString();
+                    }
+                    reasonDate.textContent = label;
+                } else {
+                    reasonDate.textContent = "Decision date not recorded.";
+                }
+            } else {
+                reasonDate.textContent = "Decision date not recorded.";
+            }
             modal.hidden = false;
             modal.setAttribute("aria-hidden", "false");
             document.body.classList.add("internship-modal-open");
             fixButton.hidden = !editButton;
+            modal.querySelector("[data-reason-close]")?.focus();
         });
     });
 
@@ -130,14 +192,16 @@
         modal.hidden = true;
         modal.setAttribute("aria-hidden", "true");
         document.body.classList.remove("internship-modal-open");
+        previousFocus?.focus();
     }
 
     modal.querySelectorAll("[data-reason-close]").forEach(function (button) {
         button.addEventListener("click", closeModal);
     });
     fixButton.addEventListener("click", function () {
-        if (editButton) editButton.click();
+        const selectedEditButton = editButton;
         closeModal();
+        if (selectedEditButton) selectedEditButton.click();
     });
     document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && !modal.hidden) closeModal();
@@ -966,8 +1030,8 @@
                     locationMessage = "Please select a work location.";
                 } else if (selection !== "" && selection !== "Other" && !districts.includes(selection)) {
                     locationMessage = "Please select a valid work location.";
-                } else if (selection === "Other" && (length(otherValue) < 2 || length(otherValue) > 100 || !/\p{L}/u.test(otherValue) || !/^[\p{L} ,]+$/u.test(otherValue))) {
-                    otherMessage = "Enter a city and country using 2-100 letters, spaces, and commas only.";
+                } else if (selection === "Other" && (length(otherValue) < 2 || length(otherValue) > 100 || !/\p{L}/u.test(otherValue) || !/^[\p{L}\p{N} ,.'-]+$/u.test(otherValue))) {
+                    otherMessage = "Enter a city and country using 2-100 characters: letters, numbers, spaces, commas, hyphens, apostrophes, and periods.";
                 }
             }
             setError("location", locationMessage);

@@ -56,6 +56,21 @@ if (!$company) {
 
 $companyName = $company['Name'];
 
+if (empty($_SESSION['company_internship_csrf'])) {
+    $_SESSION['company_internship_csrf'] = bin2hex(random_bytes(32));
+}
+$internshipCsrfToken = $_SESSION['company_internship_csrf'];
+$csrfError = '';
+$internshipPostActions = ['create_internship', 'update_internship', 'delete_internship', 'request_reactivation'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    foreach ($internshipPostActions as $action) {
+        if (isset($_POST[$action]) && (!isset($_POST['csrf_token']) || !hash_equals($internshipCsrfToken, (string) $_POST['csrf_token']))) {
+            $csrfError = 'Your session security check failed. Please reload the page and try again.';
+            break;
+        }
+    }
+}
+
 
 
 $createError = '';
@@ -100,6 +115,22 @@ function normaliseInternshipDeadline($value)
     if ($value === '') return '';
     $timestamp = strtotime($value);
     return $timestamp === false ? '' : date('M j, Y', $timestamp);
+}
+
+function effectiveCompanyInternshipStatus(array $internship)
+{
+    $deadline = strtotime($internship['deadline_date'] ?? $internship['deadline'] ?? '');
+    $deadlineOpen = $deadline !== false && $deadline >= strtotime('today');
+    $companyStatus = strtolower(trim((string) ($internship['company_status'] ?? $internship['status'] ?? '')));
+    $moderationStatus = strtolower(trim((string) ($internship['moderation_status'] ?? '')));
+    if (in_array($moderationStatus, ['suspended', 'terminated'], true)) return ucfirst($moderationStatus);
+    if ($moderationStatus === 'active' && in_array($companyStatus, ['suspended', 'terminated'], true)) {
+        return $deadlineOpen ? 'Active' : 'Closed';
+    }
+    if (in_array($companyStatus, ['active', 'closed', 'suspended', 'terminated'], true)) {
+        return $companyStatus === 'active' && !$deadlineOpen ? 'Closed' : ucfirst($companyStatus);
+    }
+    return $deadlineOpen ? 'Active' : 'Closed';
 }
 
 function validateTechTags($raw)
@@ -278,7 +309,7 @@ function validateInternshipDetails(array $d, $existing = null)
    CREATE INTERNSHIP
 ========================= */
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_internship'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_internship']) && $csrfError === '') {
     $title = trim($_POST['title'] ?? '');
     $industry = trim($_POST['industry'] ?? '');
     $description = trim($_POST['description'] ?? '');
@@ -351,15 +382,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_internship']))
    UPDATE INTERNSHIP
 ========================= */
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_internship'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_internship']) && $csrfError === '') {
     $internshipId = (int) ($_POST['internship_id'] ?? 0);
-    $internshipToUpdate = $companyManager->getInternshipById($internshipId, $companyName);
+    $internshipToUpdate = $companyManager->getCompanyInternshipById($internshipId, $companyEmail);
 
     if (!$internshipToUpdate) {
         $updateError = 'Internship not found.';
-    } elseif (strtolower($internshipToUpdate['status'] ?? '') === 'terminated') {
+    } elseif (effectiveCompanyInternshipStatus($internshipToUpdate) === 'Terminated') {
         $updateError = 'Terminated internships cannot be edited.';
     } else {
+        $internshipToUpdate['status'] = effectiveCompanyInternshipStatus($internshipToUpdate);
         $title = trim($_POST['title'] ?? '');
         $industry = trim($_POST['industry'] ?? '');
         $description = trim($_POST['description'] ?? '');
@@ -444,7 +476,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_internship']))
                 $internshipId, $companyName, $title, $industry, $description, $coverImage,
                 $techTags, $academicYear, $experienceLevel, $vacancies, $duration,
                 $internshipType, $workMode, $location, $startDate, $deadline, $paidStatus,
-                $stipend, $responsibilities, $benefits, $supportingDocument
+                $stipend, $responsibilities, $benefits, $supportingDocument, $companyEmail
             );
 
             if ($updated) {
@@ -452,7 +484,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_internship']))
                     $statusUpdated = $companyManager->setCompanyInternshipStatus(
                         $internshipId,
                         $companyName,
-                        $_POST['status']
+                        $_POST['status'],
+                        $companyEmail
                     );
                     if (!$statusUpdated) {
                         $updateError = 'Internship details were saved, but the requested status change was not allowed.';
@@ -471,9 +504,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_internship']))
     }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_reactivation'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_reactivation']) && $csrfError === '') {
     $id = (int) ($_POST['internship_id'] ?? 0);
-    $requested = $companyManager->requestInternshipReactivation($id, $companyName);
+    $requested = $companyManager->requestInternshipReactivation($id, $companyName, $companyEmail);
     header('Location: internships.php?notice=' . ($requested ? 'reactivation_requested' : 'reactivation_unavailable'));
     exit;
 }
@@ -492,6 +525,7 @@ if (
     $_SERVER['REQUEST_METHOD'] === 'POST'
 
     && isset($_POST['delete_internship'])
+    && $csrfError === ''
 
 ) {
 
@@ -515,7 +549,8 @@ if (
 
             $internshipId,
 
-            $companyName
+            $companyName,
+            $companyEmail
 
         );
 
@@ -543,11 +578,7 @@ if (
 
 
 
-$internships = $companyManager->getCompanyInternships(
-
-    $companyName
-
-);
+$internships = $companyManager->getCompanyInternships($companyName, $companyEmail);
 
 
 
@@ -603,10 +634,7 @@ foreach ($internships as $internship) {
 
 
 
-    $recordStatus = strtolower(trim($internship['status'] ?? ''));
-    $effectiveStatus = in_array($recordStatus, ['active', 'closed', 'suspended', 'terminated'], true)
-        ? $recordStatus
-        : (($deadlineTimestamp !== false && $deadlineTimestamp >= strtotime('today')) ? 'active' : 'closed');
+    $effectiveStatus = strtolower(effectiveCompanyInternshipStatus($internship));
     if ($effectiveStatus === 'active') {
 
 
@@ -722,11 +750,16 @@ $successMessages = [
 ];
 
 $successMessage = $successMessages[$_GET['notice'] ?? $_GET['success'] ?? ''] ?? '';
-$pageError = ($_GET['notice'] ?? '') === 'status_rejected'
-    ? 'This status change is not allowed. Active status requires a valid future deadline.'
-    : ((($_GET['notice'] ?? '') === 'reactivation_unavailable')
-        ? 'A reactivation request could not be submitted.'
-        : '');
+$requestActionError = '';
+if ($csrfError !== '' && isset($_POST['request_reactivation'])) {
+    $requestActionError = $csrfError;
+} elseif (($_GET['notice'] ?? '') === 'reactivation_unavailable') {
+    $requestActionError = 'The request could not be submitted. Please try again.';
+}
+$pageError = $requestActionError !== '' ? '' : $csrfError;
+if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
+    $pageError = 'This status change is not allowed. Active status requires a valid future deadline.';
+}
 
 
 
@@ -740,15 +773,15 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
 
 
 
-    <?php if ($successMessage !== ''): ?>
+    <?php if ($successMessage !== '' || $requestActionError !== ''): ?>
 
-        <div class="company-toast<?= ($_GET['success'] ?? '') === 'deleted' ? ' company-toast--deleted' : '' ?>" id="companyToast" role="status" aria-live="polite" aria-atomic="true">
+        <div class="company-toast<?= $requestActionError !== '' ? ' company-toast--error' : (($_GET['success'] ?? '') === 'deleted' ? ' company-toast--deleted' : '') ?>" id="companyToast" role="status" aria-live="polite" aria-atomic="true">
 
             <span class="toast-icon" aria-hidden="true">
 
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
 
-                    <path d="m5 12 4 4L19 6" />
+                    <?= $requestActionError !== '' ? '<path d="M18 6 6 18M6 6l12 12" />' : '<path d="m5 12 4 4L19 6" />' ?>
 
                 </svg>
 
@@ -756,9 +789,9 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
 
             <div class="toast-copy">
 
-                <strong><?= ($_GET['notice'] ?? '') === 'reactivation_requested' ? 'Reactivation Request Sent' : 'Success' ?></strong>
+                <strong><?= $requestActionError !== '' ? 'Request Not Submitted' : (($_GET['notice'] ?? '') === 'reactivation_requested' ? 'Reactivation Request Sent' : 'Success') ?></strong>
 
-                <span><?= htmlspecialchars($successMessage) ?></span>
+                <span><?= htmlspecialchars($requestActionError !== '' ? $requestActionError : $successMessage, ENT_QUOTES, 'UTF-8') ?></span>
 
             </div>
 
@@ -1518,12 +1551,8 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
 
 
 
-                        $storedStatus = strtolower(trim($internship['status'] ?? ''));
-                        $statusText = ($storedStatus === 'active' && !$isActive)
-                            ? 'Closed'
-                            : (in_array($storedStatus, ['active', 'closed', 'suspended', 'terminated'], true)
-                                ? ucfirst($storedStatus)
-                                : ($isActive ? 'Active' : 'Closed'));
+                        $statusText = effectiveCompanyInternshipStatus($internship);
+                        $reactivationIsRequested = strtolower(trim((string) ($internship['reactivation_status'] ?? ''))) === 'requested';
 
 
 
@@ -1790,8 +1819,9 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
 
 
                                 </span>
-                                <?php if ($statusText === 'Suspended' && strtolower(trim($internship['reactivation_status'] ?? '')) === 'requested'): ?>
+                                <?php if ($statusText === 'Suspended' && $reactivationIsRequested): ?>
                                     <span class="reactivation-requested-badge">Reactivation Requested</span>
+                                    <span class="reactivation-awaiting-approval">Awaiting administrator approval</span>
                                 <?php endif; ?>
 
 
@@ -1851,6 +1881,7 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
                                             'applicant_count' => (int) ($internship['applicant_count'] ?? 0)
                                         ]), ENT_QUOTES, 'UTF-8') ?>'
                                     >
+
                                         <span class="material-symbols-outlined">
                                             visibility
                                         </span>
@@ -1913,12 +1944,14 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
                                     </button><?php endif; ?>
 
                                     <?php if ($statusText === 'Suspended'): ?>
-                                        <button type="button" class="view-reason-action" data-admin-reason="<?= htmlspecialchars($internship['admin_reason'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-reason-title="Internship Suspended" aria-label="View Admin reason" title="Admin Reason"><span class="material-symbols-outlined">info</span></button>
-                                        <?php if (strtolower(trim($internship['reactivation_status'] ?? '')) !== 'requested'): ?>
-                                            <button type="button" class="request-reactivation-action" data-open-reactivation-modal data-internship-id="<?= (int) $internship['id'] ?>" aria-label="Request Reactivation" title="Request Reactivation"><span class="material-symbols-outlined">send</span><span>Request</span></button>
+                                        <button type="button" class="view-reason-action" data-admin-reason="<?= htmlspecialchars($internship['admin_reason'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-reason-title="Internship Suspended" data-moderation-date="<?= htmlspecialchars($internship['suspended_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-moderation-status="Suspended" data-reactivation-status="<?= htmlspecialchars($internship['reactivation_status'] ?? '', ENT_QUOTES, 'UTF-8') ?>" aria-label="View Admin reason" title="Admin Reason"><span class="material-symbols-outlined">info</span></button>
+                                        <?php if ($reactivationIsRequested): ?>
+                                            <button type="button" class="request-reactivation-action is-submitted" disabled aria-disabled="true" aria-label="Request Submitted; awaiting administrator approval" title="A reactivation request is pending administrator review"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>Request Submitted</span></button>
+                                        <?php else: ?>
+                                            <button type="button" class="request-reactivation-action" data-open-reactivation-modal data-internship-id="<?= (int) $internship['id'] ?>" data-internship-title="<?= htmlspecialchars($internship['title'] ?? 'Internship Opportunity', ENT_QUOTES, 'UTF-8') ?>" aria-label="Request Reactivation" title="Submit this suspended internship for administrator review"><span class="material-symbols-outlined" aria-hidden="true">restart_alt</span><span>Request Reactivation</span></button>
                                         <?php endif; ?>
                                     <?php elseif ($statusText === 'Terminated'): ?>
-                                        <button type="button" class="view-reason-action" data-admin-reason="<?= htmlspecialchars($internship['admin_reason'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-reason-title="Internship Terminated" aria-label="View Admin reason" title="Admin Reason"><span class="material-symbols-outlined">info</span></button>
+                                        <button type="button" class="view-reason-action" data-admin-reason="<?= htmlspecialchars($internship['admin_reason'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-reason-title="Internship Terminated" data-moderation-date="<?= htmlspecialchars($internship['suspended_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-moderation-status="Terminated" data-reactivation-status="<?= htmlspecialchars($internship['reactivation_status'] ?? '', ENT_QUOTES, 'UTF-8') ?>" aria-label="View Admin reason" title="Admin Reason"><span class="material-symbols-outlined">info</span></button>
                                     <?php endif; ?>
 
 
@@ -1948,6 +1981,8 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
                                         data-internship-title="<?= htmlspecialchars($internship['title'] ?? 'Internship Opportunity', ENT_QUOTES, 'UTF-8') ?>"
 
                                     >
+
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($internshipCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
 
 
@@ -2096,6 +2131,7 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
             <?php endif; ?>
 
             <form method="POST" enctype="multipart/form-data" id="internshipForm" autocomplete="off">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($internshipCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="create_internship" value="1">
 
                 <div class="internship-form-section">
@@ -2267,6 +2303,7 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
             <?php if ($updateError !== ''): ?><div class="form-error" role="alert"><?= htmlspecialchars($updateError) ?></div><?php endif; ?>
 
             <form method="POST" enctype="multipart/form-data" id="editInternshipForm" autocomplete="off">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($internshipCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="update_internship" value="1">
                 <input type="hidden" name="internship_id" id="edit_internship_id" value="<?= (int) ($updateFormData['id'] ?? 0) ?>">
 
@@ -2613,6 +2650,8 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
     <div class="admin-reason-modal__backdrop" data-reason-close></div>
     <section class="admin-reason-modal__panel" role="document">
         <h2 id="adminReasonTitle">Internship Suspended</h2>
+        <p class="admin-reason-modal__reason" id="adminReasonDate"></p>
+        <p class="admin-reason-modal__reason" id="adminReactivationStatus"></p>
         <p class="admin-reason-modal__reason" id="adminReasonText"></p>
         <div class="admin-reason-modal__actions"><button type="button" class="secondary-btn" data-reason-close>Close</button><button type="button" class="primary-btn" id="fixSuspendedInternship">Fix Internship</button></div>
     </section>
@@ -2622,17 +2661,18 @@ $pageError = ($_GET['notice'] ?? '') === 'status_rejected'
     <div class="reactivation-request-modal__backdrop" data-reactivation-close></div>
     <section class="reactivation-request-modal__panel" role="document">
         <button type="button" class="internship-modal__close reactivation-request-modal__close" data-reactivation-close aria-label="Close request dialog"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
-        <div class="reactivation-request-modal__icon" aria-hidden="true"><span class="material-symbols-outlined">send</span></div>
-        <h2 id="reactivationRequestTitle">Request Reactivation</h2>
-        <p>You can add a short note for the administrator.</p>
+        <div class="reactivation-request-modal__icon" aria-hidden="true"><span class="material-symbols-outlined">restart_alt</span></div>
+        <h2 id="reactivationRequestTitle">Request Reactivation?</h2>
+        <p class="reactivation-request-modal__intro">Submit this internship for administrator review after correcting the identified issues.</p>
+        <div class="reactivation-request-modal__internship"><span>Internship</span><strong id="reactivationInternshipTitle"></strong></div>
+        <div class="reactivation-request-modal__notice"><span class="material-symbols-outlined" aria-hidden="true">info</span><p>Your internship will remain suspended until an administrator approves your request.</p></div>
         <form method="POST" id="reactivationRequestForm" class="reactivation-request-modal__form">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($internshipCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="internship_id" id="reactivationInternshipId" value="">
             <input type="hidden" name="request_reactivation" value="1">
-            <label for="reactivationRequestNote">Optional note</label>
-            <textarea id="reactivationRequestNote" name="request_note" rows="4" maxlength="500" placeholder="Example: The internship details have been updated as requested."></textarea>
             <div class="reactivation-request-modal__actions">
                 <button type="button" class="secondary-btn" data-reactivation-close>Cancel</button>
-                <button type="submit" class="primary-btn" id="sendReactivationRequest"><span class="material-symbols-outlined" aria-hidden="true">send</span>Send Request</button>
+                <button type="submit" class="primary-btn" id="sendReactivationRequest"><span class="material-symbols-outlined request-submit-icon" aria-hidden="true">send</span><span class="request-submit-label">Submit Request</span><span class="material-symbols-outlined request-submit-spinner" aria-hidden="true" hidden>progress_activity</span></button>
             </div>
         </form>
     </section>

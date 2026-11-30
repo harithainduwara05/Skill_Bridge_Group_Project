@@ -51,8 +51,8 @@ function resolveInternshipLocation($workMode, $location, $other)
 
     if ($location === 'Other') {
         $length = function_exists('mb_strlen') ? mb_strlen($other, 'UTF-8') : strlen($other);
-        if ($length < 2 || $length > 100 || preg_match('/\p{L}/u', $other) !== 1 || preg_match('/^[\p{L} ,]+$/u', $other) !== 1) {
-            return ['', 'Enter a city and country using 2-100 letters, spaces, and commas only.'];
+        if ($length < 2 || $length > 100 || preg_match('/\p{L}/u', $other) !== 1 || preg_match("/^[\\p{L}\\p{N} ,.'-]+$/u", $other) !== 1) {
+            return ['', 'Enter a city and country using 2-100 characters: letters, numbers, spaces, commas, hyphens, apostrophes, and periods.'];
         }
         return [$other, ''];
     }

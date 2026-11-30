@@ -1,4 +1,5 @@
 <?php
+ob_start();
 
 include "../../../Config/db.php";
 include "../../../Session/Session.php";
@@ -15,6 +16,181 @@ $company = $companyManager->getCompany($companyEmail);
 if (!$company) {
     die('Company profile not found.');
 }
+
+$interviewTypes = ['Video Interview (Google Meet / Zoom)', 'In-Person Interview', 'Phone Interview'];
+$disqualificationCategories = [
+    'Technical skills insufficient',
+    'Qualifications / GPA mismatch',
+    'Schedule / Availability mismatch',
+    'Position already filled',
+    'Interview performance',
+    'Not suitable for role requirements',
+    'Other',
+];
+if (empty($_SESSION['interviews_csrf'])) {
+    $_SESSION['interviews_csrf'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['interviews_csrf'];
+$interviewToday = new DateTimeImmutable('today', new DateTimeZone('Asia/Colombo'));
+$interviewTodayString = $interviewToday->format('Y-m-d');
+$interviewLatestDate = $interviewToday->modify('+1 year')->format('Y-m-d');
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['interview_action'])) {
+    $action = (string) $_POST['interview_action'];
+    $interviewId = isset($_POST['interview_id']) ? (int) $_POST['interview_id'] : 0;
+    $postToken = isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : '';
+    $flash = ['type' => 'error', 'message' => 'The requested interview action could not be completed.'];
+
+    if (!hash_equals($csrfToken, $postToken)) {
+        $flash['message'] = 'Your session expired. Refresh the page and try again.';
+    } elseif ($interviewId < 1) {
+        $flash['message'] = 'Interview record not found.';
+    } else {
+        try {
+            if ($action === 'reschedule') {
+                $details = [
+                    'interview_date' => trim((string) ($_POST['interview_date'] ?? '')),
+                    'interview_time' => trim((string) ($_POST['interview_time'] ?? '')),
+                    'interview_type' => trim((string) ($_POST['interview_type'] ?? '')),
+                    'interview_link' => trim((string) ($_POST['interview_link'] ?? '')),
+                    'interview_notes' => trim((string) ($_POST['interview_notes'] ?? '')),
+                ];
+                $date = DateTime::createFromFormat('!Y-m-d', $details['interview_date']);
+                $dateErrors = DateTime::getLastErrors();
+                $validDate = $date && (!$dateErrors || (!$dateErrors['warning_count'] && !$dateErrors['error_count']))
+                    && $date->format('Y-m-d') === $details['interview_date'];
+                $timePattern = '/^(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM)(?:\s*-\s*(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM))?$/i';
+                $validTime = preg_match($timePattern, $details['interview_time']) === 1;
+                $validLocation = preg_match('/\p{L}/u', $details['interview_link']) === 1;
+                $validMeetingLink = preg_match('/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/', $details['interview_link']) === 1;
+                if (!$validDate || $details['interview_date'] < $interviewTodayString || $details['interview_date'] > $interviewLatestDate) {
+                    $flash['message'] = 'Choose a valid interview date within the next year.';
+                } elseif (!$validTime) {
+                    $flash['message'] = 'Enter the interview time, for example 10:30 AM - 11:30 AM.';
+                } elseif (!in_array($details['interview_type'], $interviewTypes, true)) {
+                    $flash['message'] = 'Choose a valid interview type.';
+                } elseif (strlen($details['interview_link']) < 3 || strlen($details['interview_link']) > 255) {
+                    $flash['message'] = 'Enter a meeting link or location between 3 and 255 characters.';
+                } elseif (($details['interview_type'] === 'Video Interview (Google Meet / Zoom)' && !$validMeetingLink)
+                    || ($details['interview_type'] !== 'Video Interview (Google Meet / Zoom)' && !$validLocation)) {
+                    $flash['message'] = $details['interview_type'] === 'Video Interview (Google Meet / Zoom)'
+                        ? 'Enter a valid meeting link.'
+                        : 'Enter a valid interview location.';
+                } elseif (strlen($details['interview_notes']) > 5000) {
+                    $flash['message'] = 'Interview notes must be 5000 characters or fewer.';
+                } elseif ($companyManager->rescheduleCompanyInterview($companyEmail, $interviewId, $details)) {
+                    $flash = ['type' => 'success', 'message' => 'Interview rescheduled and the student has been notified.'];
+                } else {
+                    $flash['message'] = 'This interview is no longer active or could not be updated. Refresh and try again.';
+                }
+            } elseif ($action === 'decision') {
+                $decision = trim((string) ($_POST['decision_choice'] ?? ''));
+                $details = [];
+                if ($decision === 'Hired') {
+                    $details = [
+                        'hire_start_date' => trim((string) ($_POST['hire_start_date'] ?? '')),
+                        'hire_stipend' => trim((string) ($_POST['hire_stipend'] ?? '')),
+                        'hire_note' => trim((string) ($_POST['hire_note'] ?? '')),
+                    ];
+                    $startDate = DateTime::createFromFormat('!Y-m-d', $details['hire_start_date']);
+                    $dateErrors = DateTime::getLastErrors();
+                    $validStartDate = $startDate && (!$dateErrors || (!$dateErrors['warning_count'] && !$dateErrors['error_count']))
+                        && $startDate->format('Y-m-d') === $details['hire_start_date'];
+                    if (!$validStartDate || $details['hire_start_date'] < $interviewTodayString) {
+                        $flash['message'] = 'Choose a valid proposed start date that is today or later.';
+                    } elseif (strlen($details['hire_stipend']) > 100 || strlen($details['hire_note']) > 5000) {
+                        $flash['message'] = 'The stipend or welcome note is too long.';
+                    } elseif ($companyManager->decideCompanyInterview($companyEmail, $interviewId, $decision, $details)) {
+                        $flash = ['type' => 'success', 'message' => 'Candidate hired and the student has been notified.'];
+                    } else {
+                        $flash['message'] = 'This interview is no longer active or could not be updated. Refresh and try again.';
+                    }
+                } elseif ($decision === 'Disqualified') {
+                    $details = [
+                        'disqualification_category' => trim((string) ($_POST['disqualification_category'] ?? '')),
+                        'disqualification_feedback' => trim((string) ($_POST['disqualification_feedback'] ?? '')),
+                    ];
+                    if (!in_array($details['disqualification_category'], $disqualificationCategories, true)) {
+                        $flash['message'] = 'Choose a valid rejection category.';
+                    } elseif ($details['disqualification_feedback'] === '' || strlen($details['disqualification_feedback']) > 2000) {
+                        $flash['message'] = 'Provide detailed feedback of up to 2000 characters.';
+                    } elseif ($companyManager->decideCompanyInterview($companyEmail, $interviewId, $decision, $details)) {
+                        $flash = ['type' => 'success', 'message' => 'Candidate rejected and the student has been notified.'];
+                    } else {
+                        $flash['message'] = 'This interview is no longer active or could not be updated. Refresh and try again.';
+                    }
+                } else {
+                    $flash['message'] = 'Choose a valid interview decision.';
+                }
+            } elseif ($action === 'reopen') {
+                if ($companyManager->reopenCompanyInterview($companyEmail, $interviewId)) {
+                    $flash = ['type' => 'success', 'message' => 'Interview reopened and the student has been notified.'];
+                } else {
+                    $flash['message'] = 'This interview cannot be reopened or no longer belongs to your company.';
+                }
+            } else {
+                $flash['message'] = 'Unknown interview action.';
+            }
+        } catch (Throwable $exception) {
+            error_log('Interview action failed: ' . $exception->getMessage());
+            $flash['message'] = 'The interview could not be saved. Please try again.';
+        }
+    }
+
+    $_SESSION['interviews_flash'] = $flash;
+    if ($flash['type'] === 'success') {
+        $_SESSION['interviews_csrf'] = bin2hex(random_bytes(32));
+        if (ob_get_level()) ob_end_clean();
+        header('Location: interviews.php');
+        exit;
+    }
+}
+
+$pageFlash = isset($_SESSION['interviews_flash']) ? $_SESSION['interviews_flash'] : null;
+unset($_SESSION['interviews_flash']);
+
+// Load the signed-in company's scheduled interviews.
+$interviews = [];
+$interviewLoadError = false;
+try {
+    $records = $companyManager->getCompanyInterviews($companyEmail);
+    foreach ($records as $record) {
+        $status = strtolower(trim((string) ($record['application_status'] ?? '')));
+        if (!empty($record['hire_start_date']) || in_array($status, ['hired', 'selected'], true)) {
+            $record['display_status'] = 'Hired';
+        } elseif (in_array($status, ['disqualified', 'rejected'], true)) {
+            $record['display_status'] = 'Disqualified';
+        } elseif (in_array($status, ['accepted', 'interviewing', 'interview scheduled'], true)) {
+            $record['display_status'] = 'Interviewing';
+        } else {
+            continue;
+        }
+        $interviews[] = $record;
+    }
+} catch (Throwable $exception) {
+    error_log('Interview loading failed: ' . $exception->getMessage());
+    $interviewLoadError = true;
+}
+
+function interviewEscape($value)
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+$counts = ['Interviewing' => 0, 'Hired' => 0, 'Disqualified' => 0];
+$today = $interviewToday;
+$yesterday = $today->modify('-1 day')->format('Y-m-d');
+$todayCount = 0;
+$yesterdayCount = 0;
+foreach ($interviews as $interview) {
+    $counts[$interview['display_status']]++;
+    $todayCount += (int) (($interview['interview_date'] ?? '') === $today->format('Y-m-d'));
+    $yesterdayCount += (int) (($interview['interview_date'] ?? '') === $yesterday);
+}
+$scheduleDifference = $todayCount - $yesterdayCount;
+$pageSize = 10;
+$interviewTotal = count($interviews);
+
 
 /*
 |--------------------------------------------------------------------------
@@ -56,6 +232,15 @@ include "../../../Includes/dash_header.php";
 
         </section>
 
+        <?php if ($pageFlash): ?>
+            <div class="interview-flash-message <?= $pageFlash['type'] === 'success' ? 'success' : 'error' ?>" role="<?= $pageFlash['type'] === 'success' ? 'status' : 'alert' ?>" aria-live="<?= $pageFlash['type'] === 'success' ? 'polite' : 'assertive' ?>" tabindex="-1">
+                <span><?= interviewEscape($pageFlash['message']) ?></span>
+                <button type="button" class="interview-toast-close" id="dismissInterviewToast" aria-label="Dismiss message">
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </button>
+            </div>
+        <?php endif; ?>
+
 
         <!-- =====================================================
              SUMMARY CARDS
@@ -66,16 +251,16 @@ include "../../../Includes/dash_header.php";
             <!-- TODAY -->
             <article class="interview-summary-card today-card">
                 <span class="summary-label">Today's Schedule</span>
-                <strong class="summary-number">08</strong>
+                <strong class="summary-number"><?= (int) $todayCount ?></strong>
                 <p class="summary-note">
-                    <span class="summary-positive">+2</span> from yesterday
+                    <span class="<?= $scheduleDifference >= 0 ? 'summary-positive' : 'summary-negative' ?>"><?= $scheduleDifference >= 0 ? "+" . (int) $scheduleDifference : (int) $scheduleDifference ?></span> from yesterday
                 </p>
             </article>
 
             <!-- TOTAL INTERVIEWING -->
             <article class="interview-summary-card interviewing-card">
                 <span class="summary-label">Total Interviewing</span>
-                <strong class="summary-number" id="totalInterviewingCount">2</strong>
+                <strong class="summary-number" id="totalInterviewingCount"><?= (int) $counts['Interviewing'] ?></strong>
                 <p class="summary-note">
                     <span class="summary-warning">Active</span> in pipeline
                 </p>
@@ -84,7 +269,7 @@ include "../../../Includes/dash_header.php";
             <!-- HIRED -->
             <article class="interview-summary-card hired-card">
                 <span class="summary-label">Hired</span>
-                <strong class="summary-number" id="hiredInterviewCount">1</strong>
+                <strong class="summary-number" id="hiredInterviewCount"><?= (int) $counts['Hired'] ?></strong>
                 <p class="summary-note">
                     <span class="summary-positive">Selected</span> offered
                 </p>
@@ -93,7 +278,7 @@ include "../../../Includes/dash_header.php";
             <!-- REJECTED / DISQUALIFIED -->
             <article class="interview-summary-card rejected-card">
                 <span class="summary-label">Rejected</span>
-                <strong class="summary-number" id="rejectedInterviewCount">0</strong>
+                <strong class="summary-number" id="rejectedInterviewCount"><?= (int) $counts['Disqualified'] ?></strong>
                 <p class="summary-note">
                     <span class="summary-negative">Disqualified</span> candidates
                 </p>
@@ -152,354 +337,60 @@ include "../../../Includes/dash_header.php";
                     </thead>
 
                     <tbody>
-
-                        <!-- =================================================
-                             INTERVIEW 1
-                        ================================================== -->
-
-                        <tr
-                            class="interview-row"
-                            data-student="Alex Rivera"
-                            data-course="Computer Science Senior"
-                            data-internship="Software Engineering Intern"
-                            data-team="Backend & Devops Team"
-                            data-date="Oct 24, 2026"
-                            data-time="10:30 AM - 11:30 AM"
-                            data-status="Interviewing">
-
-                            <td>
-
-                                <div class="student-info">
-
-                                    <div class="student-avatar avatar-one">
-                                        AR
-                                        <span class="online-dot"></span>
-                                    </div>
-
-                                    <div>
-
-                                        <strong>
-                                            Alex Rivera
-                                        </strong>
-
-                                        <small>
-                                            Computer Science Senior
-                                        </small>
-
-                                    </div>
-
-                                </div>
-
-                            </td>
-
-
-                            <td>
-
-                                <div class="internship-info">
-
-                                    <strong>
-                                        Software Engineering Intern
-                                    </strong>
-
-                                    <small>
-                                        Backend &amp; Devops Team
-                                    </small>
-
-                                </div>
-
-                            </td>
-
-
-                            <td>
-
-                                <div class="date-info">
-
-                                    <strong>
-                                        Oct 24, 2026
-                                    </strong>
-
-                                    <small>
-
-                                        <span class="material-symbols-outlined">
-                                            schedule
-                                        </span>
-
-                                        10:30 AM - 11:30 AM
-
-                                    </small>
-
-                                </div>
-
-                            </td>
-
-
-                            <td>
-
-                                <span class="interview-status interviewing">
-                                    Interviewing
-                                </span>
-
-                            </td>
-
-
-                            <td>
-
-                                <div class="interview-actions">
-
-                                    <button
-                                        type="button"
-                                        class="interview-action-btn view-interview-btn"
-                                        title="View Interview">
-
-                                        <span class="material-symbols-outlined">
-                                            visibility
-                                        </span>
-
-                                    </button>
-
-
-                                </div>
-
-                            </td>
-
-                        </tr>
-
-
-                        <!-- =================================================
-                             INTERVIEW 2
-                        ================================================== -->
-
-                        <tr
-                            class="interview-row"
-                            data-student="Elena Sorova"
-                            data-course="UX/UI Design Intern"
-                            data-internship="Product Design Fellowship"
-                            data-team="Mobile Design Squad"
-                            data-date="Oct 25, 2026"
-                            data-time="02:00 PM - 02:45 PM"
-                            data-status="Interviewing">
-
-                            <td>
-
-                                <div class="student-info">
-
-                                    <div class="student-avatar avatar-two">
-                                        ES
-                                        <span class="offline-dot"></span>
-                                    </div>
-
-                                    <div>
-
-                                        <strong>
-                                            Elena Sorova
-                                        </strong>
-
-                                        <small>
-                                            UX/UI Design Intern
-                                        </small>
-
-                                    </div>
-
-                                </div>
-
-                            </td>
-
-
-                            <td>
-
-                                <div class="internship-info">
-
-                                    <strong>
-                                        Product Design Fellowship
-                                    </strong>
-
-                                    <small>
-                                        Mobile Design Squad
-                                    </small>
-
-                                </div>
-
-                            </td>
-
-
-                            <td>
-
-                                <div class="date-info">
-
-                                    <strong>
-                                        Oct 25, 2026
-                                    </strong>
-
-                                    <small>
-
-                                        <span class="material-symbols-outlined">
-                                            schedule
-                                        </span>
-
-                                        02:00 PM - 02:45 PM
-
-                                    </small>
-
-                                </div>
-
-                            </td>
-
-
-                            <td>
-
-                                <span class="interview-status interviewing">
-                                    Interviewing
-                                </span>
-
-                            </td>
-
-
-                            <td>
-
-                                <div class="interview-actions">
-
-                                    <button
-                                        type="button"
-                                        class="interview-action-btn view-interview-btn"
-                                        title="View Interview">
-
-                                        <span class="material-symbols-outlined">
-                                            visibility
-                                        </span>
-
-                                    </button>
-
-
-                                </div>
-
-                            </td>
-
-                        </tr>
-
-
-                        <!-- =================================================
-                             INTERVIEW 3
-                        ================================================== -->
-
-                        <tr
-                            class="interview-row"
-                            data-student="Jordan Smith"
-                            data-course="Business Analytics"
-                            data-internship="Data Analyst Intern"
-                            data-team="Market Intelligence"
-                            data-date="Oct 26, 2026"
-                            data-time="11:00 AM - 12:00 PM"
-                            data-status="Hired">
-
-                            <td>
-
-                                <div class="student-info">
-
-                                    <div class="student-avatar avatar-three">
-                                        JS
-                                        <span class="online-dot"></span>
-                                    </div>
-
-                                    <div>
-
-                                        <strong>
-                                            Jordan Smith
-                                        </strong>
-
-                                        <small>
-                                            Business Analytics
-                                        </small>
-
-                                    </div>
-
-                                </div>
-
-                            </td>
-
-
-                            <td>
-
-                                <div class="internship-info">
-
-                                    <strong>
-                                        Data Analyst Intern
-                                    </strong>
-
-                                    <small>
-                                        Market Intelligence
-                                    </small>
-
-                                </div>
-
-                            </td>
-
-
-                            <td>
-
-                                <div class="date-info">
-
-                                    <strong>
-                                        Oct 26, 2026
-                                    </strong>
-
-                                    <small>
-
-                                        <span class="material-symbols-outlined">
-                                            schedule
-                                        </span>
-
-                                        11:00 AM - 12:00 PM
-
-                                    </small>
-
-                                </div>
-
-                            </td>
-
-
-                            <td>
-
-                                <span class="interview-status hired">
-                                    Hired
-                                </span>
-
-                            </td>
-
-
-                            <td>
-
-                                <div class="interview-actions">
-
-                                    <button
-                                        type="button"
-                                        class="interview-action-btn view-interview-btn"
-                                        title="View Interview">
-
-                                        <span class="material-symbols-outlined">
-                                            visibility
-                                        </span>
-
-                                    </button>
-
-
-                                </div>
-
-                            </td>
-
-                        <tr id="noInterviewResultsRow" hidden>
-                            <td colspan="5" class="empty-results-cell">
-                                <div class="empty-results-content">
-                                    <span class="material-symbols-outlined">search_off</span>
-                                    <p>No interviews found matching your search and filter criteria.</p>
-                                    <button type="button" id="resetInterviewFiltersBtn" class="reset-filter-btn">
-                                        <span class="material-symbols-outlined">restart_alt</span>
-                                        Reset Filters
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-
-                    </tbody>
+<?php if ($interviewLoadError): ?>
+    <tr><td colspan="5" class="empty-results-cell"><div class="empty-results-content"><span class="material-symbols-outlined">error</span><p>Interview records could not be loaded. Please try again later.</p></div></td></tr>
+<?php elseif (!$interviews): ?>
+    <tr><td colspan="5" class="empty-results-cell"><div class="empty-results-content"><span class="material-symbols-outlined">event_busy</span><p>No interviews have been scheduled yet.</p></div></td></tr>
+<?php else: ?>
+    <?php foreach ($interviews as $index => $interview):
+        $student = $interview['student_name'] ?? 'Candidate';
+        $course = $interview['student_degree'] ?? '';
+        $internship = $interview['internship_title'] ?? 'Internship';
+        $team = $interview['student_university'] ?? '';
+        $dateValue = $interview['interview_date'] ?? '';
+        $dateLabel = $dateValue ? date('M j, Y', strtotime($dateValue)) : 'Date not set';
+        $timeLabel = $interview['interview_time'] ?? 'Time not set';
+        $statusLabel = $interview['display_status'];
+        $nameParts = preg_split('/\s+/u', trim($student), -1, PREG_SPLIT_NO_EMPTY);
+        if (!$nameParts) $nameParts = preg_split('/\s+/', trim($student), -1, PREG_SPLIT_NO_EMPTY);
+        $initials = '';
+        foreach (array_slice($nameParts, 0, 2) as $namePart) {
+            $initials .= function_exists('mb_substr') ? mb_substr($namePart, 0, 1, 'UTF-8') : substr($namePart, 0, 1);
+        }
+        $initials = function_exists('mb_strtoupper') ? mb_strtoupper($initials, 'UTF-8') : strtoupper($initials);
+        $avatarClass = ['avatar-one', 'avatar-two', 'avatar-three'][$index % 3];
+        $badgeClass = strtolower($statusLabel);
+    ?>
+    <tr class="interview-row"
+        data-interview-id="<?= (int) $interview['interview_id'] ?>"
+        data-student="<?= interviewEscape($student) ?>"
+        data-course="<?= interviewEscape($course) ?>"
+        data-university="<?= interviewEscape($team) ?>"
+        data-internship="<?= interviewEscape($internship) ?>"
+        data-team="<?= interviewEscape($team) ?>"
+        data-date="<?= interviewEscape($dateLabel) ?>"
+        data-date-iso="<?= interviewEscape($dateValue) ?>"
+        data-time="<?= interviewEscape($timeLabel) ?>"
+        data-status="<?= interviewEscape($statusLabel) ?>"
+        data-type="<?= interviewEscape($interview['interview_type'] ?? '') ?>"
+        data-link="<?= interviewEscape($interview['interview_link'] ?? '') ?>"
+        data-notes="<?= interviewEscape($interview['interview_notes'] ?? '') ?>"
+        data-hire-start-date="<?= interviewEscape($interview['hire_start_date'] ?? '') ?>"
+        data-hire-stipend="<?= interviewEscape($interview['hire_stipend'] ?? '') ?>"
+        data-hire-note="<?= interviewEscape($interview['hire_note'] ?? '') ?>"
+        data-disqualification-reason="<?= interviewEscape($interview['disqualification_reason'] ?? '') ?>"
+        data-disqualification-category="<?= interviewEscape($interview['disqualification_category'] ?? '') ?>"
+        data-disqualification-feedback="<?= interviewEscape($interview['disqualification_feedback'] ?? '') ?>">
+        <td><div class="student-info"><div class="student-avatar <?= $avatarClass ?>"><?= interviewEscape($initials) ?></div><div><strong><?= interviewEscape($student) ?></strong><small><?= interviewEscape($course ?: 'Student') ?></small></div></div></td>
+        <td><div class="internship-info"><strong><?= interviewEscape($internship) ?></strong><small><?= interviewEscape($team ?: '—') ?></small></div></td>
+        <td><div class="date-info"><strong><?= interviewEscape($dateLabel) ?></strong><small><span class="material-symbols-outlined">schedule</span><?= interviewEscape($timeLabel) ?></small></div></td>
+        <td><span class="interview-status <?= interviewEscape($badgeClass) ?>"><?= interviewEscape($statusLabel) ?></span></td>
+        <td><div class="interview-actions"><button type="button" class="interview-action-btn view-interview-btn" title="View Interview" aria-label="View interview"><span class="material-symbols-outlined">visibility</span></button></div></td>
+    </tr>
+    <?php endforeach; ?>
+<?php endif; ?>
+<tr id="noInterviewResultsRow" hidden><td colspan="5" class="empty-results-cell"><div class="empty-results-content"><span class="material-symbols-outlined">search_off</span><p>No interviews match your search or filters.</p><button type="button" class="reset-filter-btn" id="resetInterviewFiltersBtn"><span class="material-symbols-outlined">restart_alt</span>Reset filters</button></div></td></tr>
+</tbody>
 
                 </table>
 
@@ -513,7 +404,7 @@ include "../../../Includes/dash_header.php";
             <div class="interviews-pagination">
 
                 <p id="interviewsCountText">
-                    Showing <span id="visibleInterviewCount">3</span> of <span id="totalInterviewCount">3</span> interviews
+                    Showing <span id="visibleInterviewCount"><?= min($pageSize, $interviewTotal) ?></span> of <span id="totalInterviewCount"><?= $interviewTotal ?></span> interviews
                 </p>
 
                 <div>
@@ -762,14 +653,16 @@ include "../../../Includes/dash_header.php";
             <div class="detail-item">
 
                 <span>
-                    Team
+                    Degree
                 </span>
 
-                <strong id="viewTeam">
+                <strong id="viewDegree">
                     -
                 </strong>
 
             </div>
+
+            <div class="detail-item"><span>University</span><strong id="viewUniversity">-</strong></div>
 
 
             <div class="detail-item">
@@ -797,6 +690,11 @@ include "../../../Includes/dash_header.php";
 
             </div>
 
+            <div class="detail-item"><span>Interview Type</span><strong id="viewInterviewType">-</strong></div>
+            <div class="detail-item"><span>Meeting Link / Location</span><strong id="viewInterviewLink">-</strong></div>
+            <div class="detail-item"><span>Notes</span><strong id="viewInterviewNotes">-</strong></div>
+            <div class="detail-item" id="viewOfferDetails" hidden><span>Offer</span><strong id="viewOfferText">-</strong></div>
+
 
             <div class="detail-item">
 
@@ -811,7 +709,7 @@ include "../../../Includes/dash_header.php";
             </div>
 
             <div class="detail-item" id="viewDisqualificationReasonItem" hidden>
-                <span>Disqualification Reason</span>
+                <span>Rejection Feedback</span>
                 <strong id="viewDisqualificationReason">-</strong>
             </div>
 
@@ -877,7 +775,10 @@ include "../../../Includes/dash_header.php";
         </div>
 
 
-        <form id="editInterviewForm">
+        <form id="editInterviewForm" method="post">
+            <input type="hidden" name="interview_action" value="reschedule">
+            <input type="hidden" name="interview_id" id="rescheduleInterviewId" value="">
+            <input type="hidden" name="csrf_token" value="<?= interviewEscape($csrfToken) ?>">
 
             <div class="modal-form-grid">
 
@@ -903,7 +804,8 @@ include "../../../Includes/dash_header.php";
 
                     <input
                         type="text"
-                        id="editInternship">
+                        id="editInternship"
+                        readonly>
 
                 </div>
 
@@ -915,8 +817,10 @@ include "../../../Includes/dash_header.php";
                     </label>
 
                     <input
-                        type="text"
-                        id="editDate">
+                        type="date"
+                        name="interview_date"
+                        id="editDate"
+                        required>
 
                 </div>
 
@@ -929,34 +833,28 @@ include "../../../Includes/dash_header.php";
 
                     <input
                         type="text"
-                        id="editTime">
+                        name="interview_time"
+                        id="editTime"
+                        maxlength="50"
+                        placeholder="10:30 AM - 11:30 AM"
+                        required>
 
                 </div>
 
 
                 <div class="form-group full-width">
 
-                    <label for="editStatus">
-                        Status
-                    </label>
-
-                    <select id="editStatus">
-
-                        <option value="Interviewing">
-                            Interviewing
-                        </option>
-
-                        <option value="Hired">
-                            Hired
-                        </option>
-
-                        <option value="Disqualified">
-                            Disqualified
-                        </option>
-
+                    <label for="editType">Interview Type</label>
+                    <select id="editType" name="interview_type" required>
+                        <?php foreach ($interviewTypes as $type): ?>
+                            <option value="<?= interviewEscape($type) ?>"><?= interviewEscape($type) ?></option>
+                        <?php endforeach; ?>
                     </select>
 
                 </div>
+
+                <div class="form-group full-width"><label for="editLink">Meeting Link / Location</label><input type="text" id="editLink" name="interview_link" maxlength="255" required></div>
+                <div class="form-group full-width"><label for="editNotes">Notes</label><textarea id="editNotes" name="interview_notes" rows="4" maxlength="5000"></textarea></div>
 
             </div>
 
@@ -1000,7 +898,10 @@ include "../../../Includes/dash_header.php";
                 <span class="material-symbols-outlined">close</span>
             </button>
         </div>
-        <form id="interviewDecisionForm">
+        <form id="interviewDecisionForm" method="post">
+            <input type="hidden" name="interview_action" value="decision">
+            <input type="hidden" name="interview_id" id="decisionInterviewId" value="">
+            <input type="hidden" name="csrf_token" value="<?= interviewEscape($csrfToken) ?>">
             <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 16px;">
                 <!-- DECISION SELECTION CARDS -->
                 <div>
@@ -1037,16 +938,16 @@ include "../../../Includes/dash_header.php";
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                         <div class="form-group">
                             <label for="hireStartDate" style="color: #213a55; font-size: 12px; font-weight: 700;">Proposed Start Date</label>
-                            <input type="date" id="hireStartDate" min="<?= date('Y-m-d') ?>" style="border: 1px solid #d4dbe5; border-radius: 7px; padding: 8px 10px; font-size: 13px;">
+                            <input type="date" id="hireStartDate" name="hire_start_date" min="<?= date('Y-m-d') ?>" required style="border: 1px solid #d4dbe5; border-radius: 7px; padding: 8px 10px; font-size: 13px;">
                         </div>
                         <div class="form-group">
                             <label for="hireStipend" style="color: #213a55; font-size: 12px; font-weight: 700;">Monthly Allowance / Stipend (Optional)</label>
-                            <input type="text" id="hireStipend" placeholder="e.g. LKR 45,000" style="border: 1px solid #d4dbe5; border-radius: 7px; padding: 8px 10px; font-size: 13px;">
+                            <input type="text" id="hireStipend" name="hire_stipend" maxlength="100" placeholder="e.g. LKR 45,000" style="border: 1px solid #d4dbe5; border-radius: 7px; padding: 8px 10px; font-size: 13px;">
                         </div>
                     </div>
                     <div class="form-group">
                         <label for="hireNote" style="color: #213a55; font-size: 12px; font-weight: 700;">Offer Instructions / Welcome Note (Optional)</label>
-                        <textarea id="hireNote" rows="2" placeholder="e.g. Congratulations! Please submit your university clearance documents..." style="border: 1px solid #d4dbe5; border-radius: 7px; padding: 8px 10px; font-size: 13px;"></textarea>
+                        <textarea id="hireNote" name="hire_note" rows="2" maxlength="5000" placeholder="e.g. Congratulations! Please submit your university clearance documents..." style="border: 1px solid #d4dbe5; border-radius: 7px; padding: 8px 10px; font-size: 13px;"></textarea>
                     </div>
                 </div>
 
@@ -1056,14 +957,11 @@ include "../../../Includes/dash_header.php";
                         <label for="disqualificationCategory" style="color: #9b2c2c; font-size: 12px; font-weight: 700;">
                             Primary Reason <span style="color: #e53e3e;">*</span>
                         </label>
-                        <select id="disqualificationCategory" style="border: 1px solid #feb2b2; border-radius: 7px; padding: 8px 10px; font-size: 13px;">
+                        <select id="disqualificationCategory" name="disqualification_category" style="border: 1px solid #feb2b2; border-radius: 7px; padding: 8px 10px; font-size: 13px;">
                             <option value="">Select a reason</option>
-                            <option value="Technical skills insufficient">Technical skills insufficient</option>
-                            <option value="Interview performance">Interview performance</option>
-                            <option value="Availability / Schedule mismatch">Availability / Schedule mismatch</option>
-                            <option value="Position already filled">Position already filled</option>
-                            <option value="Not suitable for role requirements">Not suitable for role requirements</option>
-                            <option value="Other">Other</option>
+                            <?php foreach ($disqualificationCategories as $category): ?>
+                                <option value="<?= interviewEscape($category) ?>"><?= interviewEscape($category) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
 
@@ -1071,7 +969,7 @@ include "../../../Includes/dash_header.php";
                         <label for="disqualificationFeedback" style="color: #9b2c2c; font-size: 12px; font-weight: 700;">
                             Detailed Disqualification Reason <span style="color: #e53e3e;">* (Mandatory)</span>
                         </label>
-                        <textarea id="disqualificationFeedback" rows="3" placeholder="Provide the exact reason why candidate was disqualified..." style="border: 1px solid #feb2b2; border-radius: 7px; padding: 8px 10px; font-size: 13px;"></textarea>
+                        <textarea id="disqualificationFeedback" name="disqualification_feedback" rows="3" maxlength="2000" placeholder="Provide the exact reason why candidate was disqualified..." style="border: 1px solid #feb2b2; border-radius: 7px; padding: 8px 10px; font-size: 13px;"></textarea>
                         <small style="color: #c53030; font-size: 11px;">A specific justification must be documented when disqualifying.</small>
                     </div>
                 </div>
@@ -1086,6 +984,38 @@ include "../../../Includes/dash_header.php";
             </div>
         </form>
     </div>
+</div>
+
+<div class="interview-modal-overlay" id="reopenInterviewModal" role="presentation">
+    <section class="interview-modal small-modal reopen-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="reopenInterviewTitle" aria-describedby="reopenInterviewExplanation" tabindex="-1">
+        <div class="interview-modal-header">
+            <div>
+                <span class="modal-label">INTERVIEW MANAGEMENT</span>
+                <h2 id="reopenInterviewTitle">Reopen Interview?</h2>
+                <p>Confirm that you want to undo this candidate's decision.</p>
+            </div>
+            <button type="button" class="modal-close-btn" data-close-modal aria-label="Close reopen confirmation">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </div>
+        <div class="reopen-confirm-content">
+            <div class="reopen-confirm-icon" aria-hidden="true"><span class="material-symbols-outlined">restart_alt</span></div>
+            <p class="reopen-candidate-line">Candidate: <strong id="reopenCandidateName">Candidate</strong></p>
+            <div class="reopen-status-change">
+                <span id="reopenCurrentStatus">Hired</span>
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                <strong>Interviewing</strong>
+            </div>
+            <p id="reopenInterviewExplanation">Reopening restores the active interview actions so you can reschedule the interview or record a new decision. The student will be notified.</p>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="modal-cancel-btn" data-close-modal id="cancelReopenInterviewBtn">Cancel</button>
+            <button type="button" class="modal-primary-btn" id="confirmReopenInterviewBtn">
+                <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+                <span>Reopen Interview</span>
+            </button>
+        </div>
+    </section>
 </div>
 
 
