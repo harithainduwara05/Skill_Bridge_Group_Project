@@ -212,6 +212,7 @@ $pageTitle = 'Notifications';
         <?php endif; ?>
     </section>
     <div class="notification-toast" id="notificationToast" role="status" aria-live="polite" hidden></div>
+    <?php include __DIR__ . '/../../Includes/company_dashboard_footer.php'; ?>
 </main>
 <script src="../../Assets/JS/Company/notifications.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Company/notifications.js') ?>" defer></script>
 <?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
