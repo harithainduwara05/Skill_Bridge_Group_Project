@@ -74,7 +74,7 @@ $images = ['project1.png', 'project2.webp', 'project3.jpg', 'project4.png', 'pro
             </select>
         </div>
         <div class="toolbar-right">
-            <a class="clear-filter" href="projects.php"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</a>
+            <a class="clear-filter" href="projects.php"><i class="fa-solid fa-filter-circle-xmark"></i> Clear</a>
         </div>
     </form>
     <section class="projects-grid">
