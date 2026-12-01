@@ -501,8 +501,8 @@ $extra_css = '
    SHARED LAYOUT
 ========================= */
 
-include "../../Includes/company_sidebar.php";
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_sidebar/company_sidebar.php";
+include "../../Includes/actor_layout/actor_header.php";
 
 ?>
 
@@ -1110,8 +1110,6 @@ include "../../Includes/dash_header.php";
     </section>
 
 
-    <?php
-    include "../../Includes/company_dashboard_footer.php";
     ?>
 
 
@@ -1120,6 +1118,6 @@ include "../../Includes/dash_header.php";
 
 <?php
 
-include "../../Includes/dash_footer.php";
+include "../../Includes/actor_layout/actor_footer.php";
 
 ?>

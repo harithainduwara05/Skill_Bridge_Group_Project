@@ -141,12 +141,12 @@ if (!empty($companyPhoto) && file_exists(__DIR__ . '/../../Assets/Images/Company
     $photoUrl = $GLOBALS['BASE_URL'] . '/Assets/Images/Company/' . htmlspecialchars($companyPhoto);
 }
 
-include "../../Includes/company_sidebar.php";
+include "../../Includes/actor_sidebar/company_sidebar.php";
 ?>
 <link rel="stylesheet" href="../../Assets/CSS/flash-toast.css">
 <link rel="stylesheet" href="../../Assets/CSS/Company/profile.css?v=<?php echo time(); ?>">
 <?php
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
@@ -462,7 +462,6 @@ include "../../Includes/dash_header.php";
 
     </div>
 
-    <?php include "../../Includes/company_dashboard_footer.php"; ?>
 </main>
 
 <script>
@@ -569,4 +568,4 @@ include "../../Includes/dash_header.php";
     }
 </script>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

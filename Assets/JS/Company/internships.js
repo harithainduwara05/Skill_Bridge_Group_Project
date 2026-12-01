@@ -1124,6 +1124,16 @@
                 "statusFilter"
             );
 
+        const workModeFilter =
+            document.getElementById(
+                "workModeFilter"
+            );
+
+        const resetBtn =
+            document.getElementById(
+                "resetInternshipFiltersBtn"
+            );
+
         const rows =
             document.querySelectorAll(
                 ".internship-row"
@@ -1142,6 +1152,11 @@
                     ? statusFilter.value
                     : "all";
 
+            const modeValue =
+                workModeFilter
+                    ? workModeFilter.value
+                    : "all";
+
             rows.forEach(function (row) {
                 const text =
                     row.innerText.toLowerCase();
@@ -1156,9 +1171,14 @@
                     statusValue === "all" ||
                     rowStatus === statusValue;
 
+                const matchesMode =
+                    modeValue === "all" ||
+                    text.includes(modeValue);
+
                 row.style.display =
                     matchesSearch &&
-                    matchesStatus
+                    matchesStatus &&
+                    matchesMode
                         ? ""
                         : "none";
             });
@@ -1176,6 +1196,22 @@
                 "change",
                 filterInternships
             );
+        }
+
+        if (workModeFilter) {
+            workModeFilter.addEventListener(
+                "change",
+                filterInternships
+            );
+        }
+
+        if (resetBtn) {
+            resetBtn.addEventListener("click", function () {
+                if (searchInput) searchInput.value = "";
+                if (statusFilter) statusFilter.value = "all";
+                if (workModeFilter) workModeFilter.value = "all";
+                filterInternships();
+            });
         }
     }
 

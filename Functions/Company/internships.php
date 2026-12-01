@@ -99,14 +99,14 @@ function uploadInternshipFile($file, $type = 'document')
     if (!in_array($extension, $allowed, true)) return false;
 
     $folder = $type === 'image' ? 'internship_images' : 'internship_documents';
-    $uploadDir = __DIR__ . '/../../Uploads/Company/' . $folder . '/';
+    $uploadDir = __DIR__ . '/../../Assets/Uploads/Company/' . $folder . '/';
 
     if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) return false;
 
     $fileName = uniqid('internship_', true) . '.' . $extension;
     if (!move_uploaded_file($file['tmp_name'], $uploadDir . $fileName)) return false;
 
-    return 'Uploads/Company/' . $folder . '/' . $fileName;
+    return 'Assets/Uploads/Company/' . $folder . '/' . $fileName;
 }
 
 function normaliseInternshipDeadline($value)
@@ -729,11 +729,11 @@ href="../../Assets/CSS/Company/internships.css?v=' . filemtime(__DIR__ . '/../..
 
 
 
-include "../../Includes/company_sidebar.php";
+include "../../Includes/actor_sidebar/company_sidebar.php";
 
 
 
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_layout/actor_header.php";
 
 
 
@@ -1274,22 +1274,20 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
                         <option value="closed">Closed</option>
                 <option value="suspended">Suspended</option>
                 <option value="terminated">Terminated</option>
-
-
-
-
-
             </select>
 
+            <select id="workModeFilter" aria-label="Filter by Work Mode">
+                <option value="all">All Modes</option>
+                <option value="on-site">On-site</option>
+                <option value="remote">Remote</option>
+                <option value="hybrid">Hybrid</option>
+            </select>
 
-
-
-
+            <button type="button" class="internship-reset-btn" id="resetInternshipFiltersBtn" title="Reset filters">
+                <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+                <span>Reset</span>
+            </button>
         </div>
-
-
-
-
 
     </section>
 
@@ -2098,7 +2096,6 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
 
 
-    <?php include "../../Includes/company_dashboard_footer.php"; ?>
 
 </main>
 
@@ -2727,7 +2724,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 
-include "../../Includes/dash_footer.php";
+include "../../Includes/actor_layout/actor_footer.php";
 
 
 

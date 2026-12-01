@@ -253,8 +253,8 @@ sort($internshipTitles);
 $page_title = 'Applications';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Company/applications.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Company/applications.css') . '">';
 
-include '../../Includes/company_sidebar.php';
-include '../../Includes/dash_header.php';
+include '../../Includes/actor_sidebar/company_sidebar.php';
+include '../../Includes/actor_layout/actor_header.php';
 ?>
 
 <main class="content applications-page">
@@ -300,13 +300,16 @@ include '../../Includes/dash_header.php';
     </section>
 
     <section class="applications-filter-card">
-        <div class="filter-group">
+        <div class="filter-group filter-search-group">
             <label for="applicationSearch">Search</label>
-            <input type="search" id="applicationSearch" placeholder="Student name, email or skill" autocomplete="off">
+            <div class="app-search-wrap">
+                <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                <input type="search" id="applicationSearch" placeholder="Search by student, email or skill..." autocomplete="off">
+            </div>
         </div>
         <div class="filter-group">
             <label for="internshipFilter">Internship</label>
-            <select id="internshipFilter">
+            <select id="internshipFilter" aria-label="Filter by Internship">
                 <option value="all">All Internships</option>
                 <?php foreach ($internshipTitles as $internshipOption): ?>
                     <option value="<?= htmlspecialchars($internshipOption, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($internshipOption) ?></option>
@@ -315,7 +318,7 @@ include '../../Includes/dash_header.php';
         </div>
         <div class="filter-group">
             <label for="statusFilter">Application Status</label>
-            <select id="statusFilter">
+            <select id="statusFilter" aria-label="Filter by Application Status">
                 <option value="all">All Statuses</option>
                 <option value="Applied">Applied</option>
                 <option value="Interviewing">Interviewing</option>
@@ -323,18 +326,11 @@ include '../../Includes/dash_header.php';
                 <option value="Disqualified">Disqualified</option>
             </select>
         </div>
-        <div class="filter-group">
-            <label for="universityFilter">University</label>
-            <select id="universityFilter">
-                <option value="all">All Universities</option>
-                <?php foreach ($universities as $university): ?>
-                    <option value="<?= htmlspecialchars($university, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($university) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <div class="filter-group">
-            <label>&nbsp;</label>
-            <button type="button" class="export-btn" id="clearFiltersBtn">Clear filters</button>
+        <div class="filter-group filter-action-group">
+            <button type="button" class="app-clear-btn" id="clearFiltersBtn" title="Reset all filters">
+                <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+                <span>Reset</span>
+            </button>
         </div>
     </section>
 
@@ -587,7 +583,6 @@ include '../../Includes/dash_header.php';
         </section>
     </div>
 
-    <?php include '../../Includes/company_dashboard_footer.php'; ?>
 </main>
 <script src="../../Assets/JS/Company/applications.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Company/applications.js') ?>"></script>
-<?php include '../../Includes/dash_footer.php'; ?>
+<?php include '../../Includes/actor_layout/actor_footer.php'; ?>

@@ -33,11 +33,13 @@ document.addEventListener("DOMContentLoaded", function () {
     const searchInput = document.getElementById("interviewSearchInput");
     const clearSearchBtn = document.getElementById("clearSearchBtn");
     const statusFilter = document.getElementById("interviewStatusFilter");
+    const typeFilter = document.getElementById("interviewTypeFilter");
     const roleFilter = document.getElementById("interviewRoleFilter");
     const visibleCountSpan = document.getElementById("visibleInterviewCount");
     const totalCountSpan = document.getElementById("totalInterviewCount");
     const noResultsRow = document.getElementById("noInterviewResultsRow");
     const resetFiltersBtn = document.getElementById("resetInterviewFiltersBtn");
+    const resetToolbarBtn = document.getElementById("resetInterviewToolbarBtn");
 
     let activeDecisionRow = null;
     let pendingReopenRow = null;
@@ -335,6 +337,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function applyTableFilters() {
         const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
         const selectedStatus = statusFilter ? statusFilter.value : "all";
+        const selectedType = typeFilter ? typeFilter.value : "all";
         const selectedRole = roleFilter ? roleFilter.value : "all";
 
         if (clearSearchBtn) {
@@ -350,12 +353,14 @@ document.addEventListener("DOMContentLoaded", function () {
             const internship = (row.dataset.internship || "").toLowerCase();
             const team = (row.dataset.team || "").toLowerCase();
             const status = (row.dataset.status || "").toLowerCase();
+            const rowText = row.innerText.toLowerCase();
 
             const textMatch = !query || student.includes(query) || course.includes(query) || internship.includes(query) || team.includes(query);
             const statusMatch = selectedStatus === "all" || status === selectedStatus.toLowerCase();
+            const typeMatch = selectedType === "all" || rowText.includes(selectedType);
             const roleMatch = selectedRole === "all" || (row.dataset.internship || "") === selectedRole;
 
-            if (textMatch && statusMatch && roleMatch) {
+            if (textMatch && statusMatch && typeMatch && roleMatch) {
                 matchedRows.push(row);
             } else {
                 row.hidden = true;
@@ -408,17 +413,25 @@ document.addEventListener("DOMContentLoaded", function () {
     if (statusFilter) {
         statusFilter.addEventListener("change", function () { currentPage = 1; applyTableFilters(); });
     }
+    if (typeFilter) {
+        typeFilter.addEventListener("change", function () { currentPage = 1; applyTableFilters(); });
+    }
     if (roleFilter) {
         roleFilter.addEventListener("change", applyTableFilters);
     }
+    const handleResetInterviewFilters = function () {
+        if (searchInput) searchInput.value = "";
+        if (statusFilter) statusFilter.value = "all";
+        if (typeFilter) typeFilter.value = "all";
+        if (roleFilter) roleFilter.value = "all";
+        currentPage = 1;
+        applyTableFilters();
+    };
     if (resetFiltersBtn) {
-        resetFiltersBtn.addEventListener("click", function () {
-            if (searchInput) searchInput.value = "";
-            if (statusFilter) statusFilter.value = "all";
-            if (roleFilter) roleFilter.value = "all";
-            currentPage = 1;
-            applyTableFilters();
-        });
+        resetFiltersBtn.addEventListener("click", handleResetInterviewFilters);
+    }
+    if (resetToolbarBtn) {
+        resetToolbarBtn.addEventListener("click", handleResetInterviewFilters);
     }
 
     const previousPageButton = document.getElementById("previousInterviewPage");

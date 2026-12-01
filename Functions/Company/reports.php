@@ -84,8 +84,8 @@ if (!$report) {
     $report = ['period' => $period, 'period_label' => 'Selected period', 'start_date' => '', 'end_date' => '', 'generated_at' => date('Y-m-d'), 'active_internships' => 0, 'summary' => $emptySummary, 'conversion' => 0, 'chart' => [], 'universities' => [], 'internships' => []];
 }
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Company/reports.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Company/reports.css') . '">';
-include "../../Includes/company_sidebar.php";
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_sidebar/company_sidebar.php";
+include "../../Includes/actor_layout/actor_header.php";
 
 ?>
 <main class="content company-reports-page">
@@ -94,29 +94,28 @@ include "../../Includes/dash_header.php";
             <h1>Reports &amp; Analytics</h1>
             <p>Recruitment performance for <?= reportEscape($company['Name']) ?>.</p>
         </div>
-    </section>
-    <section class="reports-toolbar" aria-label="Report filters and exports">
-        <div class="reports-header-actions">
-            <nav class="period-selector" aria-label="Reporting period">
-                <?php foreach (['30' => 'Last 30 Days', '90' => 'Last 90 Days', 'year' => 'This Year', 'all' => 'All Time'] as $periodValue => $periodTitle): ?>
-                    <a class="period-btn <?= $report['period'] === $periodValue ? 'active' : '' ?>" href="?period=<?= reportEscape($periodValue) ?>" <?= $report['period'] === $periodValue ? 'aria-current="true"' : '' ?>><?= reportEscape($periodTitle) ?></a>
-                <?php endforeach; ?>
-            </nav>
-            <form class="custom-period-form <?= $report['period'] === 'custom' ? 'active' : '' ?>" method="get" aria-label="Custom reporting period">
-                <input type="hidden" name="period" value="custom">
-                <label><span>From</span><input type="date" name="start_date" value="<?= reportEscape($customStart) ?>" max="<?= reportEscape(date('Y-m-d')) ?>" required></label>
-                <label><span>To</span><input type="date" name="end_date" value="<?= reportEscape($customEnd) ?>" max="<?= reportEscape(date('Y-m-d')) ?>" required></label>
-                <button type="submit" class="period-apply-btn">Apply</button>
-            </form>
+        <div class="reports-export-actions">
             <a class="csv-btn" href="?period=<?= rawurlencode($report['period']) ?><?= $report['period'] === 'custom' ? '&amp;start_date=' . rawurlencode($report['start_date']) . '&amp;end_date=' . rawurlencode($report['end_date']) : '' ?>&amp;export=csv" id="exportCsvBtn"><span class="material-symbols-outlined" aria-hidden="true">table_view</span>Export CSV</a>
             <button type="button" class="export-btn" id="exportPdfBtn"><span class="material-symbols-outlined" aria-hidden="true">print</span>Save as PDF</button>
         </div>
+    </section>
+    <section class="reports-toolbar" aria-label="Report filters">
+        <nav class="period-selector" aria-label="Reporting period">
+            <?php foreach (['30' => 'Last 30 Days', '90' => 'Last 90 Days', 'year' => 'This Year', 'all' => 'All Time'] as $periodValue => $periodTitle): ?>
+                <a class="period-btn <?= $report['period'] === $periodValue ? 'active' : '' ?>" href="?period=<?= reportEscape($periodValue) ?>" <?= $report['period'] === $periodValue ? 'aria-current="true"' : '' ?>><?= reportEscape($periodTitle) ?></a>
+            <?php endforeach; ?>
+        </nav>
+        <form class="custom-period-form <?= $report['period'] === 'custom' ? 'active' : '' ?>" method="get" aria-label="Custom reporting period">
+            <input type="hidden" name="period" value="custom">
+            <label><span>From</span><input type="date" name="start_date" value="<?= reportEscape($customStart) ?>" max="<?= reportEscape(date('Y-m-d')) ?>" required></label>
+            <label><span>To</span><input type="date" name="end_date" value="<?= reportEscape($customEnd) ?>" max="<?= reportEscape(date('Y-m-d')) ?>" required></label>
+            <button type="submit" class="period-apply-btn">Apply</button>
+        </form>
     </section>
 
     <?php if ($reportError !== ''): ?>
         <div class="report-message report-error" role="alert">Reports could not be loaded: <?= reportEscape($reportError) ?></div>
     <?php endif; ?>
-    <p class="report-scope-note">Application metrics use applications submitted during <strong><?= reportEscape($report['period_label']) ?></strong>. Active internships is a current snapshot. Hiring conversion uses hired applications divided by all applications in the same reporting cohort.</p>
 
     <section class="metrics-grid" aria-label="Recruitment summary">
         <article class="metric-card report-stat-card applications-stat"><span class="report-stat-icon material-symbols-outlined" aria-hidden="true">description</span><div class="report-stat-copy"><span class="metric-label">TOTAL APPLICATIONS</span><strong class="metric-value"><?= (int) $report['summary']['total'] ?></strong><p class="metric-caption">Submitted in this period</p></div></article>
@@ -165,9 +164,7 @@ include "../../Includes/dash_header.php";
         </div>
         <div class="report-pagination"><span id="paginationSummary">Showing 0 internships</span><div><button type="button" id="previousPage" disabled>Previous</button><button type="button" id="nextPage" disabled>Next</button></div></div>
     </section>
-    <p class="report-generated">Report generated <?= reportEscape($report['generated_at']) ?> · Company data is limited to this signed-in account.</p>
-    <?php include "../../Includes/company_dashboard_footer.php"; ?>
 </main>
 <script>window.companyReportChart = <?= json_encode($report['chart'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;</script>
 <script src="../../Assets/JS/Company/reports.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Company/reports.js') ?>"></script>
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

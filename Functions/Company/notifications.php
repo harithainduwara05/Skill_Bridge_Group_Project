@@ -153,8 +153,8 @@ $pageTitle = 'Notifications';
 $extra_css = '<meta name="company-notifications-csrf" content="' . htmlspecialchars($companyNotificationsCsrf, ENT_QUOTES, 'UTF-8') . '">'
     . '<meta name="company-notifications-endpoint" content="' . htmlspecialchars(basename(__FILE__), ENT_QUOTES, 'UTF-8') . '">'
     . '<link rel="stylesheet" href="../../Assets/CSS/Company/notifications.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Company/notifications.css') . '">';
-include __DIR__ . '/../../Includes/company_sidebar.php';
-include __DIR__ . '/../../Includes/dash_header.php';
+include __DIR__ . '/../../Includes/actor_sidebar/company_sidebar.php';
+include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 ?>
 <main class="content company-notifications-page">
     <section class="notifications-hero">
@@ -188,7 +188,7 @@ include __DIR__ . '/../../Includes/dash_header.php';
     </section>
 
     <section class="upcoming-reminders" aria-labelledby="upcomingRemindersTitle">
-        <div class="reminders-heading"><div><p class="notifications-eyebrow">BASED ON YOUR CURRENT RECORDS</p><h2 id="upcomingRemindersTitle">Recruitment Reminders</h2></div><span>Live reminders · not saved notifications</span></div>
+        <div class="reminders-heading"><div><p class="notifications-eyebrow">BASED ON YOUR CURRENT RECORDS</p><h2 id="upcomingRemindersTitle">Recruitment Reminders</h2></div></div>
         <?php $companyReminderCount = count($companyNotificationReminders['interviews']) + count($companyNotificationReminders['deadlines']); ?>
         <?php if ($companyReminderCount === 0): ?><div class="reminders-empty"><span class="material-symbols-outlined" aria-hidden="true">event_available</span><p>No upcoming interviews or near-term internship deadlines.</p></div><?php else: ?>
             <div class="reminder-grid">
@@ -204,7 +204,6 @@ include __DIR__ . '/../../Includes/dash_header.php';
         <?php endif; ?>
     </section>
     <div class="notification-toast" id="notificationToast" role="status" aria-live="polite" hidden></div>
-    <?php include __DIR__ . '/../../Includes/company_dashboard_footer.php'; ?>
 </main>
 <script src="../../Assets/JS/Company/notifications.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Company/notifications.js') ?>" defer></script>
-<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
+<?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>

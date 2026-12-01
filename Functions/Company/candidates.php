@@ -153,8 +153,8 @@ function companyCandidateExternalUrl($value)
 }
 
 $pageTitle = 'Candidate Details';
-include '../../Includes/company_sidebar.php';
-include '../../Includes/dash_header.php';
+include '../../Includes/actor_sidebar/company_sidebar.php';
+include '../../Includes/actor_layout/actor_header.php';
 ?>
 <link rel="stylesheet" href="<?= $GLOBALS['BASE_URL'] ?>/Assets/CSS/Company/candidates.css?v=<?= filemtime(__DIR__ . '/../../Assets/CSS/Company/candidates.css') ?>">
 
@@ -275,7 +275,6 @@ include '../../Includes/dash_header.php';
         </div>
     <?php endif; ?>
 
-    <?php include '../../Includes/company_dashboard_footer.php'; ?>
 </main>
 <script src="<?= $GLOBALS['BASE_URL'] ?>/Assets/JS/Company/candidates.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Company/candidates.js') ?>"></script>
-<?php include '../../Includes/dash_footer.php'; ?>
+<?php include '../../Includes/actor_layout/actor_footer.php'; ?>

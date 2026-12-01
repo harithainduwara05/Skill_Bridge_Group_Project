@@ -65,8 +65,8 @@ $companyLogoUrl = $companyLogoExists ? '../../Assets/Images/Company/' . rawurlen
 
 // Company dashboard styles are isolated from the student and organization dashboards.
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Company/dashboard.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Company/dashboard.css') . '">';
-include "../../Includes/company_sidebar.php";
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_sidebar/company_sidebar.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <style>
@@ -308,7 +308,6 @@ include "../../Includes/dash_header.php";
             </div>
         </div>
 
-        <?php include "../../Includes/company_dashboard_footer.php"; ?>
 
     </div>
 </main>
@@ -359,4 +358,4 @@ include "../../Includes/dash_header.php";
 
 <script src="../../Assets/JS/Company/dashboard.js?v=<?php echo time(); ?>"></script>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

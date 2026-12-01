@@ -206,8 +206,8 @@ $extra_css =
 |--------------------------------------------------------------------------
 | Do not recreate the header/search bar/sidebar here.
 */
-include "../../Includes/company_sidebar.php";
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_sidebar/company_sidebar.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
@@ -301,12 +301,21 @@ include "../../Includes/dash_header.php";
             </div>
 
             <div class="interviews-filters">
-                <select id="interviewStatusFilter">
+                <select id="interviewStatusFilter" aria-label="Filter by Status">
                     <option value="all">All Status</option>
                     <option value="Interviewing">Interviewing</option>
                     <option value="Hired">Hired</option>
                     <option value="Disqualified">Disqualified</option>
                 </select>
+                <select id="interviewTypeFilter" aria-label="Filter by Interview Mode">
+                    <option value="all">All Modes</option>
+                    <option value="video">Online / Video</option>
+                    <option value="in-person">In-Person</option>
+                </select>
+                <button type="button" class="interviews-reset-btn" id="resetInterviewToolbarBtn" title="Reset filters">
+                    <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+                    <span>Reset</span>
+                </button>
             </div>
         </section>
 
@@ -431,7 +440,6 @@ include "../../Includes/dash_header.php";
 
     </div>
 
-    <?php include "../../Includes/company_dashboard_footer.php"; ?>
 </main>
 
 
@@ -1022,5 +1030,5 @@ include "../../Includes/dash_header.php";
 <script src="../../Assets/JS/Company/interviews.js?v=<?php echo time(); ?>"></script>
 
 <?php
-include "../../Includes/dash_footer.php";
+include "../../Includes/actor_layout/actor_footer.php";
 ?>
