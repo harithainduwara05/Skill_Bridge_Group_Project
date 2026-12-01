@@ -150,20 +150,12 @@ try {
     $companyNotificationLoadError = 'Notifications are temporarily unavailable. Please refresh the page to try again.';
 }
 $pageTitle = 'Notifications';
+$extra_css = '<meta name="company-notifications-csrf" content="' . htmlspecialchars($companyNotificationsCsrf, ENT_QUOTES, 'UTF-8') . '">'
+    . '<meta name="company-notifications-endpoint" content="' . htmlspecialchars(basename(__FILE__), ENT_QUOTES, 'UTF-8') . '">'
+    . '<link rel="stylesheet" href="../../Assets/CSS/Company/notifications.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Company/notifications.css') . '">';
+include __DIR__ . '/../../Includes/company_sidebar.php';
+include __DIR__ . '/../../Includes/dash_header.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="company-notifications-csrf" content="<?= htmlspecialchars($companyNotificationsCsrf, ENT_QUOTES, 'UTF-8') ?>">
-    <meta name="company-notifications-endpoint" content="<?= htmlspecialchars(basename(__FILE__), ENT_QUOTES, 'UTF-8') ?>">
-    <title>Notifications | SkillBridge</title>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
-    <link rel="stylesheet" href="../../Assets/CSS/Company/notifications.css?v=<?= filemtime(__DIR__ . '/../../Assets/CSS/Company/notifications.css') ?>">
-</head>
-<body>
-<?php include __DIR__ . '/../../Includes/company_sidebar.php'; include __DIR__ . '/../../Includes/dash_header.php'; ?>
 <main class="content company-notifications-page">
     <section class="notifications-hero">
         <div><p class="notifications-eyebrow">RECRUITMENT UPDATES</p><h1>Notifications</h1><p>Stay on top of applications, interviews, and internship updates.</p></div>
