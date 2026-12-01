@@ -50,7 +50,7 @@
     }
 
     // Notifications
-    $notifications = $studentManager->getNotifications($email, 3);
+    $notifications = $studentManager->getNotifications($email);
     $completion = calculateProfileCompletion($student, $student['skills'], $student['certificates'], $student['projects']);
 
     $pageTitle = "Student Dashboard | SkillBridge";
@@ -182,17 +182,22 @@
                     <div class="progress">
                         <div style="width:
                             <?php
-                                if ($skill['level'] == "Expert") { echo "95"; }
-                                elseif ($skill['level'] == "Advanced") { echo "85"; }
-                                elseif ($skill['level'] == "Intermediate") { echo "70"; }
-                                else { echo "50"; }
+                                if ($skill['level'] == "Expert") {
+                                    echo "95";
+                                } elseif ($skill['level'] == "Advanced") {
+                                    echo "85";
+                                } elseif ($skill['level'] == "Intermediate") {
+                                    echo "70";
+                                } else {
+                                    echo "50";
+                                }
                             ?>%">
                         </div>
                     </div>
                 </div>
                 <?php } ?>
-            </div>
-        </div>
+            </div>  
+        </div>  
 
         <!-- UPDATES -->
         <div class="box updates-box">
@@ -201,14 +206,7 @@
                 <a href="notifications.php" class="view-all-btn">View All →</a>
             </div>
 
-            <?php
-                $updateCount = 0;
-                foreach (is_array($notifications) ? $notifications : [] as $notification) {
-                    if ($updateCount >= 3) {
-                        break;
-                    }
-                    $updateCount++;
-            ?>
+            <?php foreach ($notifications as $notification) { ?>
                 <div class="update-item">
                 <?php
                     $type = strtolower(trim($notification['type'] ?? ''));
@@ -244,8 +242,8 @@
                     </span>
                 </div>
             </div>
-            <?php } ?>
-        </div>
+        <?php } ?>
+        </div> 
     </div>
 
     <!-- Bottom Section -->
@@ -258,15 +256,10 @@
             </div>
             <?php foreach ($projects as $project) { ?>
             <?php
-                $progressVal = (int)($project['progress'] ?? 0);
-                $statusVal = trim((string)($project['status'] ?? ''));
-                if ($progressVal === 100) {
-                    $statusVal = 'Completed';
-                }
-
+                $isCompleted = strtolower($project['status'] ?? '') === 'completed';
                 $teamId = (int)($project['team_id'] ?? 0);
                 $projectId = (int)($project['id'] ?? 0);
-
+                
                 if ($teamId > 0) {
                     $viewLink = "view_team.php?id={$teamId}";
                 } else {
@@ -292,14 +285,14 @@
                 <!-- COLUMN 3 : PROGRESS -->
                 <div class="progress-column">
                     <span>Progress</span>
-                    <strong><?php echo $progressVal; ?>%</strong>
+                    <strong><?php echo $project['progress'] ?? 0; ?>%</strong>
                 </div>
 
                 <!-- COLUMN 4 : STATUS -->
                 <div class="status-column">
                     <span>Status</span>
-                    <div class="status <?php echo strtolower(str_replace(' ', '-', $statusVal)); ?>">
-                        <?php echo htmlspecialchars($statusVal); ?>
+                    <div class="status <?php echo strtolower(str_replace(' ', '-', $project['status'] ?? '')); ?>">
+                        <?php echo htmlspecialchars($project['status'] ?? ''); ?>
                     </div>
                 </div>
 
@@ -310,10 +303,10 @@
                     </a>
                 </div>
             </div>
-            <?php } ?>
+        <?php } ?>
         </div>
 
-        <!-- Recommended Internships -->
+        <!-- Recommended -->
         <?php if (canApplyInternship($email)) { ?>
         <div class="recommended-box">
             <h2>Recommended For You</h2>

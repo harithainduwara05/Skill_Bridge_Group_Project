@@ -27,7 +27,7 @@ $studentManager = new StudentManager();
 
 $skillCount = $studentManager->getSkillCount($email);
 $certificateCount = $studentManager->getCertificateCount($email);
-$projectCount = 0;
+$projectCount = $studentManager->getProjectCount($email);
 
 /** Experience-based level policy used consistently by PHP and JavaScript. */
 function skillLevelForYears(int $years): string
@@ -50,6 +50,21 @@ function validExperienceYears($years): bool
     return filter_var($years, FILTER_VALIDATE_INT) !== false
         && (int) $years >= 0
         && (int) $years <= 30;
+}
+
+/**
+ * Validates a skill name: non-empty, 2–100 chars, and contains at least one letter.
+ */
+function validSkillName(string $name): bool
+{
+    $trimmed = trim($name);
+    $len = function_exists('mb_strlen') ? mb_strlen($trimmed) : strlen($trimmed);
+
+    if ($len < 2 || $len > 100) {
+        return false;
+    }
+
+    return (bool) preg_match('/[A-Za-z]/u', $trimmed);
 }
 
 /** Full years elapsed since the skill was added. */
@@ -78,10 +93,16 @@ function totalSkillYears($initial, $createdAt): int
 // ADD SKILL
 // -----------------------------------------------------------------------------
 if (isset($_POST['save_skill'])) {
-    $skill_name = trim($_POST['skill_name']);
+    $skill_name = trim($_POST['skill_name'] ?? '');
     // Category is not collected from students; retain database compatibility.
     $category = 'Other';
     $initial_experience = $_POST['initial_experience'] ?? '';
+
+    if (!validSkillName($skill_name)) {
+        $_SESSION['skill_error'] = 'Skill name must be 2–100 characters and include letters (numbers only are not allowed).';
+        header('Location: skills.php');
+        exit();
+    }
 
     if (!validExperienceYears($initial_experience)) {
         $_SESSION['skill_error'] = 'Experience must be a whole number from 0 to 30.';
@@ -135,8 +156,14 @@ if (isset($_POST['save_skill'])) {
 // -----------------------------------------------------------------------------
 if (isset($_POST['update_skill'])) {
     $skill_id = $_POST['skill_id'];
-    $skill_name = trim($_POST['skill_name']);
+    $skill_name = trim($_POST['skill_name'] ?? '');
     $initial_experience = $_POST['initial_experience'] ?? '';
+
+    if (!validSkillName($skill_name)) {
+        $_SESSION['skill_error'] = 'Skill name must be 2–100 characters and include letters (numbers only are not allowed).';
+        header('Location: skills.php');
+        exit();
+    }
 
     if (!validExperienceYears($initial_experience)) {
         $_SESSION['skill_error'] = 'Experience must be a whole number from 0 to 30.';
@@ -424,7 +451,7 @@ include '../../Includes/dash_header.php';
                 <input type="hidden" name="skill_id" id="skill_id">
 
                 <label>Skill Name</label>
-                <input type="text" name="skill_name" id="skill_name" placeholder="Example: React" required>
+                <input type="text" name="skill_name" id="skill_name" minlength="2" maxlength="100" placeholder="Example: React" required>
 
                 <label>Experience (Years)</label>
                 <input
@@ -452,8 +479,24 @@ include '../../Includes/dash_header.php';
 
     <script>
         const skillForm = document.getElementById('skillForm');
+        const skillNameInput = document.getElementById('skill_name');
         const skillLevel = document.getElementById('level');
         const skillYears = document.getElementById('initial_experience');
+        const skillHasLetters = /[A-Za-z]/;
+
+        function validateSkillNameInput() {
+            skillNameInput.setCustomValidity('');
+            const val = (skillNameInput.value || '').trim();
+            if (val.length < 2 || val.length > 100) {
+                skillNameInput.setCustomValidity('Skill name must be between 2 and 100 characters.');
+                return false;
+            }
+            if (!skillHasLetters.test(val)) {
+                skillNameInput.setCustomValidity('Skill name cannot contain only numbers or symbols; include letters.');
+                return false;
+            }
+            return true;
+        }
 
         function updateSkillLevel() {
             skillYears.setCustomValidity('');
@@ -474,6 +517,7 @@ include '../../Includes/dash_header.php';
                 : years <= 5 ? 'Advanced' : 'Expert';
         }
 
+        skillNameInput.addEventListener('input', validateSkillNameInput);
         skillYears.addEventListener('input', updateSkillLevel);
         skillYears.addEventListener('change', () => {
             if (skillYears.value === '0') {
@@ -483,6 +527,7 @@ include '../../Includes/dash_header.php';
         });
 
         skillForm.addEventListener('submit', event => {
+            validateSkillNameInput();
             updateSkillLevel();
             if (!skillForm.checkValidity()) {
                 event.preventDefault();
@@ -494,6 +539,7 @@ include '../../Includes/dash_header.php';
             document.getElementById('skillModal').style.display = 'flex';
             document.getElementById('modalTitle').innerHTML = 'Add Skill';
             document.getElementById('skillForm').reset();
+            skillNameInput.setCustomValidity('');
             skillYears.setCustomValidity('');
             skillLevel.value = '';
             document.getElementById('skill_id').value = '';
@@ -510,6 +556,7 @@ include '../../Includes/dash_header.php';
             document.getElementById('modalTitle').innerHTML = 'Edit Skill';
             document.getElementById('skill_id').value = id;
             document.getElementById('skill_name').value = name;
+            skillNameInput.setCustomValidity('');
             document.getElementById('level').value = level;
             document.getElementById('initial_experience').value = experience;
             updateSkillLevel();
