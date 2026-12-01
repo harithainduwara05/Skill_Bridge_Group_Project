@@ -27,7 +27,7 @@ $studentManager = new StudentManager();
 
 $skillCount = $studentManager->getSkillCount($email);
 $certificateCount = $studentManager->getCertificateCount($email);
-$projectCount = 0;
+$projectCount = $studentManager->getProjectCount($email);
 
 /** Experience-based level policy used consistently by PHP and JavaScript. */
 function skillLevelForYears(int $years): string
