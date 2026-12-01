@@ -26,7 +26,7 @@ include __DIR__ . '/../../Includes/dash_header.php';
         <p class="project-alert">You have already submitted an application for this project.</p>
         <a class="btn-secondary" href="view_project.php?id=<?= $id ?>">Back to Project</a>
     <?php else: ?>
-        <form action="project_action.php" method="post" enctype="multipart/form-data">
+        <form action="project_action.php" method="post" enctype="multipart/form-data" id="studentProposalForm">
             <input type="hidden" name="csrf" value="<?= projectEsc($projectCsrf) ?>">
             <input type="hidden" name="action" value="apply">
             <input type="hidden" name="project_id" value="<?= $id ?>">
@@ -34,19 +34,19 @@ include __DIR__ . '/../../Includes/dash_header.php';
                 <div class="proposal-left">
                     <div class="proposal-card">
                         <label for="proposalTitle">Proposal Title</label>
-                        <input id="proposalTitle" name="title" type="text" maxlength="255" placeholder="e.g. Building an AI Dashboard System" required>
+                        <input id="proposalTitle" name="title" type="text" minlength="3" maxlength="255" placeholder="e.g. Building an AI Dashboard System" required>
                         <small>A concise name for your application approach.</small>
                         <label for="proposalIntro">Description</label>
-                        <textarea id="proposalIntro" name="introduction" rows="5" placeholder="Introduce yourself and explain why you are a good fit..." required></textarea>
+                        <textarea id="proposalIntro" name="introduction" rows="5" minlength="15" maxlength="2500" placeholder="Introduce yourself and explain why you are a good fit..." required></textarea>
                         <label for="proposalApproach">Solution Approach</label>
-                        <textarea id="proposalApproach" name="approach" rows="6" placeholder="Explain your workflow, tools, and methodology..." required></textarea>
+                        <textarea id="proposalApproach" name="approach" rows="6" minlength="15" maxlength="4000" placeholder="Explain your workflow, tools, and methodology..." required></textarea>
                     </div>
                     <div class="bottom-grid">
                         <div class="mini-card proposal-skills-card">
                             <h3>Technologies Used</h3>
                             <div class="skill-tags"><?php foreach ($tags as $tag): ?><span><?= projectEsc($tag) ?></span><?php endforeach; ?></div>
                             <label for="proposalSkills">Your Relevant Skills</label>
-                            <input id="proposalSkills" class="proposal-skills-input" type="text" name="skills" placeholder="PHP, MySQL, React" aria-label="Relevant skills separated by commas">
+                            <input id="proposalSkills" class="proposal-skills-input" type="text" name="skills" maxlength="600" placeholder="PHP, MySQL, React" aria-label="Relevant skills separated by commas">
                         </div>
                         <div class="mini-card">
                             <h3>Role Interested In</h3>
@@ -83,9 +83,99 @@ include __DIR__ . '/../../Includes/dash_header.php';
     <?php endif; ?>
 </main>
 <script>
+const proposalForm = document.getElementById('studentProposalForm');
 const proposalFileInput = document.getElementById('proposalAttachment');
 const proposalFileLabel = document.getElementById('proposalFileLabel');
 const proposalClearFile = document.getElementById('proposalClearFile');
+const proposalHasLetters = /[A-Za-z]/;
+const proposalAllowedExts = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+const proposalMaxBytes = 5 * 1024 * 1024;
+
+function failProposalField(el, message) {
+    if (!el) return false;
+    el.setCustomValidity(message);
+    el.reportValidity();
+    el.focus();
+    return false;
+}
+
+function validateProposalText(el, label, minLen, maxLen) {
+    if (!el) return true;
+    const val = (el.value || '').trim();
+    if (val.length < minLen || val.length > maxLen) {
+        return failProposalField(el, `${label} must be between ${minLen} and ${maxLen} characters.`);
+    }
+    if (!proposalHasLetters.test(val)) {
+        return failProposalField(el, `${label} cannot contain only numbers or symbols; please include letters.`);
+    }
+    el.setCustomValidity('');
+    return true;
+}
+
+function validateProposalSkills(el) {
+    if (!el) return true;
+    const raw = (el.value || '').trim();
+    if (!raw) {
+        el.setCustomValidity('');
+        return true;
+    }
+    const items = raw.split(',').map(s => s.trim()).filter(Boolean);
+    for (const item of items) {
+        if (item.length < 2 || item.length > 100 || !proposalHasLetters.test(item)) {
+            return failProposalField(el, `Skill "${item}" must be 2–100 characters and include letters (not numbers only).`);
+        }
+    }
+    el.setCustomValidity('');
+    return true;
+}
+
+function validateProposalAttachmentFile(file) {
+    if (!file) return true;
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!proposalAllowedExts.includes(ext)) {
+        return failProposalField(proposalFileInput, 'Select a PDF, JPG, PNG, or WebP file.');
+    }
+    if (file.size < 1 || file.size > proposalMaxBytes) {
+        return failProposalField(proposalFileInput, 'File must be greater than 0 bytes and 5 MB or smaller.');
+    }
+    proposalFileInput.setCustomValidity('');
+    return true;
+}
+
+if (proposalForm) {
+    proposalForm.querySelectorAll('input, textarea, select').forEach(el => {
+        el.addEventListener('input', () => el.setCustomValidity(''));
+        el.addEventListener('change', () => el.setCustomValidity(''));
+    });
+
+    proposalForm.addEventListener('submit', event => {
+        const titleEl = document.getElementById('proposalTitle');
+        const introEl = document.getElementById('proposalIntro');
+        const approachEl = document.getElementById('proposalApproach');
+        const skillsEl = document.getElementById('proposalSkills');
+        const roleEl = proposalForm.querySelector('select[name="role"]');
+
+        if (!validateProposalText(titleEl, 'Proposal Title', 3, 255) ||
+            !validateProposalText(introEl, 'Description', 15, 2500) ||
+            !validateProposalText(approachEl, 'Solution Approach', 15, 4000) ||
+            !validateProposalSkills(skillsEl)) {
+            event.preventDefault();
+            return;
+        }
+
+        if (roleEl && !roleEl.value.trim()) {
+            failProposalField(roleEl, 'Please select a project role.');
+            event.preventDefault();
+            return;
+        }
+
+        if (proposalFileInput && proposalFileInput.files && proposalFileInput.files[0]) {
+            if (!validateProposalAttachmentFile(proposalFileInput.files[0])) {
+                event.preventDefault();
+            }
+        }
+    });
+}
 
 if (proposalFileInput) {
     proposalFileInput.addEventListener('change', () => {
@@ -93,10 +183,10 @@ if (proposalFileInput) {
         if (!file) {
             proposalFileLabel.textContent = 'Click to select a PDF or image';
             proposalClearFile.hidden = true;
+            proposalFileInput.setCustomValidity('');
             return;
         }
-        if (file.size > 5 * 1024 * 1024) {
-            alert('File must be 5 MB or smaller.');
+        if (!validateProposalAttachmentFile(file)) {
             proposalFileInput.value = '';
             proposalFileLabel.textContent = 'Click to select a PDF or image';
             proposalClearFile.hidden = true;
@@ -107,6 +197,7 @@ if (proposalFileInput) {
     });
     proposalClearFile.addEventListener('click', () => {
         proposalFileInput.value = '';
+        proposalFileInput.setCustomValidity('');
         proposalFileLabel.textContent = 'Click to select a PDF or image';
         proposalClearFile.hidden = true;
     });

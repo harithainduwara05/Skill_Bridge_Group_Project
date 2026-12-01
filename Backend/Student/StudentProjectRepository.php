@@ -72,6 +72,39 @@ class StudentProjectRepository
         }
     }
 
+    private function validateMeaningfulText(string $value, string $label, int $minLen = 2, int $maxLen = 255): string
+    {
+        $trimmed = trim($value);
+        $len = function_exists('mb_strlen') ? mb_strlen($trimmed) : strlen($trimmed);
+
+        if ($trimmed === '') {
+            throw new InvalidArgumentException("{$label} is required.");
+        }
+        if ($len < $minLen || $len > $maxLen) {
+            throw new InvalidArgumentException("{$label} must be between {$minLen} and {$maxLen} characters.");
+        }
+        if (!preg_match('/[A-Za-z]/u', $trimmed)) {
+            throw new InvalidArgumentException("{$label} cannot contain only numbers or symbols; please include letters.");
+        }
+
+        return $trimmed;
+    }
+
+    private function validateSkillLabel(string $value): string
+    {
+        $trimmed = trim($value);
+        $len = function_exists('mb_strlen') ? mb_strlen($trimmed) : strlen($trimmed);
+
+        if ($len < 2 || $len > 100) {
+            throw new InvalidArgumentException("Skill \"{$trimmed}\" must be between 2 and 100 characters.");
+        }
+        if (!preg_match('/[A-Za-z]/u', $trimmed)) {
+            throw new InvalidArgumentException("Skill \"{$trimmed}\" cannot contain only numbers or symbols.");
+        }
+
+        return $trimmed;
+    }
+
     /**
      * Active working projects = projects where this student is a member of an active team (org_teams/org_team_members)
      * OR has an active 'In Progress' record in student_projects.
@@ -341,14 +374,40 @@ class StudentProjectRepository
     {
         if (!$this->find($projectId, $email)) throw new InvalidArgumentException('Project not found or unavailable.');
         if ($this->alreadyApplied($email, $projectId)) throw new InvalidArgumentException('You have already applied to this project.');
+
+        $title = $this->validateMeaningfulText((string) ($data['title'] ?? ''), 'Proposal Title', 3, 255);
+        $role = $this->validateMeaningfulText((string) ($data['role'] ?? ''), 'Target Role', 2, 120);
+        $introduction = $this->validateMeaningfulText((string) ($data['introduction'] ?? ''), 'Description', 15, 2500);
+        $approach = $this->validateMeaningfulText((string) ($data['approach'] ?? ''), 'Solution Approach', 15, 4000);
+        $attachment = $data['attachment'] ?? null;
+
+        $rawSkills = $data['skills'] ?? [];
+        if (!is_array($rawSkills) || count($rawSkills) > 30) {
+            throw new InvalidArgumentException('Invalid skills list.');
+        }
+
+        $validatedSkills = [];
+        $seenSkills = [];
+        foreach ($rawSkills as $skill) {
+            if (!is_string($skill)) {
+                continue;
+            }
+            $cleanSkill = $this->validateSkillLabel($skill);
+            $key = strtolower($cleanSkill);
+            if (!isset($seenSkills[$key])) {
+                $seenSkills[$key] = true;
+                $validatedSkills[] = $cleanSkill;
+            }
+        }
+
         if ($this->hasTable('project_proposals')) {
             $stmt = $this->db->prepare('INSERT INTO project_proposals (project_id, student_email, proposal_title, target_role, introduction, solution_approach, portfolio_attachment) VALUES (?, ?, ?, ?, ?, ?, ?)');
-            $stmt->bind_param('issssss', $projectId, $email, $data['title'], $data['role'], $data['introduction'], $data['approach'], $data['attachment']);
+            $stmt->bind_param('issssss', $projectId, $email, $title, $role, $introduction, $approach, $attachment);
             $stmt->execute();
             $proposalId = $this->db->insert_id;
             $stmt->close();
-            if ($this->hasTable('proposal_skills') && !empty($data['skills'])) {
-                foreach ($data['skills'] as $skill) {
+            if ($this->hasTable('proposal_skills') && !empty($validatedSkills)) {
+                foreach ($validatedSkills as $skill) {
                     $s = $this->db->prepare('INSERT IGNORE INTO proposal_skills (proposal_id, skill_name) VALUES (?, ?)');
                     $s->bind_param('is', $proposalId, $skill);
                     $s->execute();
@@ -375,7 +434,7 @@ class StudentProjectRepository
             $stmt = $this->db->prepare($sql);
             $pending = 'pending';
             if ($supportsAttachment) {
-                $stmt->bind_param('isss', $projectId, $email, $pending, $data['attachment']);
+                $stmt->bind_param('isss', $projectId, $email, $pending, $attachment);
             } else {
                 $stmt->bind_param('iss', $projectId, $email, $pending);
             }
