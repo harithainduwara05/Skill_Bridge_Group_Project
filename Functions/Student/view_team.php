@@ -24,8 +24,8 @@ $isCompleted = strtolower((string) $team['status']) === 'completed';
 
 $pageTitle = 'View Team | SkillBridge';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/view_team.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/view_team.css') . '">';
-include __DIR__ . '/../../Includes/student_sidebar.php';
-include __DIR__ . '/../../Includes/dash_header.php';
+include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
+include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 ?>
 <main class="content view-team-page">
     <div class="breadcrumb"><a href="teams.php">Teams</a><span>&gt;</span><strong>View Team</strong></div>
@@ -101,4 +101,4 @@ include __DIR__ . '/../../Includes/dash_header.php';
     </section>
 </main>
 <script src="../../Assets/JS/Student/view_team.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Student/view_team.js') ?>"></script>
-<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
+<?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>

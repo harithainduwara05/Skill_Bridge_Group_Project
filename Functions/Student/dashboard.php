@@ -58,8 +58,8 @@
     <link rel="stylesheet" href="../../Assets/CSS/Student/dashboard.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">';
 
-    include "../../Includes/student_sidebar.php";
-    include "../../Includes/dash_header.php";
+    include "../../Includes/actor_sidebar/student_sidebar.php";
+    include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <div class="container">
@@ -326,4 +326,4 @@
     </div>
 </div>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

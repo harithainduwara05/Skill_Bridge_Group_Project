@@ -5,7 +5,7 @@ $role=current_user()['role'] ??null;
 ?>
 <html>
     <head>
-        <link rel="stylesheet" href="/Skill_Bridge_Group_Project/Assets/CSS/dashboard.css" />
+        <link rel="stylesheet" href="/Skill_Bridge_Group_Project/Assets/CSS/index.css" />
     </head>
     <body class='notfound'>
         <h1>404</h1>

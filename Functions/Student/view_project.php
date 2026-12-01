@@ -158,8 +158,8 @@ $pageTitle = 'Project Details | SkillBridge';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/dashboard.css">'
     . '<link rel="stylesheet" href="../../Assets/CSS/Student/projects.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Student/projects.css') . '">'
     . '<link rel="stylesheet" href="../../Assets/CSS/Student/view_project.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Student/view_project.css') . '">';
-include __DIR__ . '/../../Includes/student_sidebar.php';
-include __DIR__ . '/../../Includes/dash_header.php';
+include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
+include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 ?>
 <main class="content view-project-page">
     <?php projectRenderToast(projectToast()); ?>
@@ -363,4 +363,4 @@ include __DIR__ . '/../../Includes/dash_header.php';
         </script>
     <?php endif; ?>
 </main>
-<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
+<?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>

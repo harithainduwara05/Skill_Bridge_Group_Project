@@ -12,8 +12,8 @@ $pageTitle = 'Submit Proposal | SkillBridge';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/dashboard.css">'
     . '<link rel="stylesheet" href="../../Assets/CSS/Student/projects.css">'
     . '<link rel="stylesheet" href="../../Assets/CSS/Student/proposal.css">';
-include __DIR__ . '/../../Includes/student_sidebar.php';
-include __DIR__ . '/../../Includes/dash_header.php';
+include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
+include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 ?>
 <main class="content proposal-page">
     <?php projectRenderToast(projectToast()); ?>
@@ -242,4 +242,4 @@ if (proposalFileInput) {
     });
 }
 </script>
-<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
+<?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>

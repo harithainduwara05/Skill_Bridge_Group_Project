@@ -12,8 +12,8 @@ $pageTitle = 'Saved Projects | SkillBridge';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/dashboard.css">'
     . '<link rel="stylesheet" href="../../Assets/CSS/Student/projects.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Student/projects.css') . '">'
     . '<link rel="stylesheet" href="../../Assets/CSS/Student/saved_projects.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Student/saved_projects.css') . '">';
-include __DIR__ . '/../../Includes/student_sidebar.php';
-include __DIR__ . '/../../Includes/dash_header.php';
+include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
+include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 $images = ['project1.png', 'project2.webp', 'project3.jpg', 'project4.png', 'project5.jpg'];
 ?>
 <main class="content saved-projects-page">
@@ -72,4 +72,4 @@ $images = ['project1.png', 'project2.webp', 'project3.jpg', 'project4.png', 'pro
     </section>
     <?php if (!$saved): ?><p class="project-empty">No saved projects yet. Explore projects to bookmark one.</p><?php endif; ?>
 </main>
-<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
+<?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>

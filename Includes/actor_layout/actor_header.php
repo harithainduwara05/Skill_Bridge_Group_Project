@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . '/../Session/Session.php';
-require_once __DIR__ . '/../Config/db.php';
+require_once __DIR__ . '/../../Session/Session.php';
+require_once __DIR__ . '/../../Config/db.php';
 
 $user = function_exists('current_user') ? current_user() : null;
 $notifications = [];
@@ -87,11 +87,11 @@ $base_url = $GLOBALS['BASE_URL'] ?? '/Skill_Bridge_Group_Project';
 
 $currentRoleFolder = ucfirst($role ?: "Student");
 // Role pages live under Functions/<Role>/, with the legacy Dashboards folder as fallback.
-$roleDir = is_dir(__DIR__ . '/../Functions/' . $currentRoleFolder)
+$roleDir = is_dir(__DIR__ . '/../../Functions/' . $currentRoleFolder)
     ? 'Functions/' . $currentRoleFolder
     : 'Functions/Dashboards/' . $currentRoleFolder;
-$notif_file_singular = __DIR__ . '/../' . $roleDir . '/notification.php';
-$notif_file_plural = __DIR__ . '/../' . $roleDir . '/notifications.php';
+$notif_file_singular = __DIR__ . '/../../' . $roleDir . '/notification.php';
+$notif_file_plural = __DIR__ . '/../../' . $roleDir . '/notifications.php';
 
 if (file_exists($notif_file_singular)) {
     $notif_url = $base_url . "/" . $roleDir . "/notification.php";
@@ -101,10 +101,10 @@ if (file_exists($notif_file_singular)) {
     $notif_url = $base_url . "/" . $roleDir . "/notification.php";
 }
 
-$profile_dir = is_dir(__DIR__ . '/../Functions/' . $currentRoleFolder)
+$profile_dir = is_dir(__DIR__ . '/../../Functions/' . $currentRoleFolder)
     ? 'Functions/' . $currentRoleFolder
     : 'Functions/Dashboards/' . ($role ?: 'Student');
-$profile_file = __DIR__ . '/../' . $profile_dir . '/profile.php';
+$profile_file = __DIR__ . '/../../' . $profile_dir . '/profile.php';
 $profile_url = file_exists($profile_file)
     ? $base_url . "/" . $profile_dir . "/profile.php"
     : "";
@@ -114,14 +114,14 @@ $image_src = null;
 if (!empty($image)) {
     if (str_starts_with($image, 'http://') || str_starts_with($image, 'https://') || str_starts_with($image, '/')) {
         $image_src = $image;
-    } elseif (file_exists(__DIR__ . '/../Assets/Images/Admin/' . $image)) {
+    } elseif (file_exists(__DIR__ . '/../../Assets/Images/Admin/' . $image)) {
         $image_src = $base_url . '/Assets/Images/Admin/' . htmlspecialchars($image);
-    } elseif (file_exists(__DIR__ . '/../Assets/Images/Student/' . $image)) {
+    } elseif (file_exists(__DIR__ . '/../../Assets/Images/Student/' . $image)) {
         $image_src = $base_url . '/Assets/Images/Student/' . htmlspecialchars($image);
-    } elseif (file_exists(__DIR__ . '/../Assets/Images/Company/' . $image)) {
+    } elseif (file_exists(__DIR__ . '/../../Assets/Images/Company/' . $image)) {
         $image_src = $base_url . '/Assets/Images/Company/' . htmlspecialchars($image);
-    } elseif (file_exists(__DIR__ . '/../uploads/' . $image)) {
-        $image_src = $base_url . '/uploads/' . htmlspecialchars($image);
+    } elseif (file_exists(__DIR__ . '/../../Assets/Uploads/' . $image)) {
+        $image_src = $base_url . '/Assets/Uploads/' . htmlspecialchars($image);
     } else {
         $targetFolder = ($role === 'Admin') ? 'Admin' : (($role === 'Company') ? 'Company' : 'Student');
         $image_src = $base_url . '/Assets/Images/' . $targetFolder . '/' . htmlspecialchars($image);

@@ -1,6 +1,6 @@
 <?php
-$page_css = "Assets/CSS/about.css";
-include '../Includes/header.php';
+$page_css = "Assets/CSS/LandingPage/about.css";
+include '../Includes/landing_layout/landing_header.php';
 ?>
 
 <!-- Hero Section -->
@@ -117,4 +117,4 @@ include '../Includes/header.php';
     <button class="btn-cta" onclick="window.location.href='../Auth/login.php'">Get Started Today</button>
 </div>
 
-<?php include '../Includes/footer.php'; ?>
+<?php include '../Includes/landing_layout/landing_footer.php'; ?>

@@ -1,4 +1,4 @@
-<?php include 'Includes/header.php'; ?>
+<?php include 'Includes/landing_layout/landing_header.php'; ?>
 
 <!-- ================================================
      HERO SECTION
@@ -295,4 +295,4 @@
     </div>
 </section>
 
-<?php include 'Includes/footer.php'; ?>
+<?php include 'Includes/landing_layout/landing_footer.php'; ?>

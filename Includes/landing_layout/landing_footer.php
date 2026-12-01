@@ -77,20 +77,21 @@
             &copy; <?php echo date("Y"); ?> SkillBridge. All rights reserved.
         </p>
         <div>
-            <a href="#">
+            <a href="javascript:void(0)" onclick="openFooterPolicyModal('privacy')">
                 Privacy Policy
             </a>
-            <a href="#">
+            <a href="javascript:void(0)" onclick="openFooterPolicyModal('terms')">
                 Terms of Service
             </a>
-            <a href="#">
-                FAQ
+            <a href="<?php echo $base_url; ?>help_center.php">
+                Help Center
             </a>
         </div>
     </div>
 
 </footer>
 
+<?php include __DIR__ . '/../policy_modal.php'; ?>
 <script src="<?php echo $base_url; ?>Assets/JS/landing.js"></script>
 </body>
 </html>

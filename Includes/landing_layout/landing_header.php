@@ -1,7 +1,7 @@
 <?php
 // The header is shared by the project root and pages one directory below it.
 // Keep every public URL relative to the currently requested page.
-$project_root = dirname(__DIR__);
+$project_root = dirname(__DIR__, 2);
 $request_directory = isset($_SERVER['SCRIPT_FILENAME'])
     ? realpath(dirname($_SERVER['SCRIPT_FILENAME']))
     : false;
@@ -20,7 +20,7 @@ $base_url = ($request_directory && $request_directory === $landing_directory) ? 
     <!-- Landing Page CSS -->
     <link
         rel="stylesheet"
-        href="<?php echo $base_url; ?>Assets/CSS/landing.css"
+        href="<?php echo $base_url; ?>Assets/CSS/LandingPage/landing.css"
     >
     <?php if (isset($page_css) && $page_css !== ''): ?>
     <link rel="stylesheet" href="<?php echo $base_url . htmlspecialchars($page_css, ENT_QUOTES, 'UTF-8'); ?>">
@@ -77,7 +77,7 @@ $base_url = ($request_directory && $request_directory === $landing_directory) ? 
                 Login
             </a>
             <a
-                href="<?php echo $base_url; ?>register.php"
+                href="<?php echo $base_url; ?>Auth/register.php"
                 class="signup-link"
             >
                 Sign Up

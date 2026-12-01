@@ -154,8 +154,8 @@ $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/dashboard.cs
     . '<link rel="stylesheet" href="../../Assets/CSS/Student/applications.css?v=' . $cssVer . '">'
     . '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">';
 
-include __DIR__ . '/../../Includes/student_sidebar.php';
-include __DIR__ . '/../../Includes/dash_header.php';
+include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
+include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 ?>
 
 <main class="content applications-page">
@@ -513,4 +513,4 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 
-<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
+<?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>

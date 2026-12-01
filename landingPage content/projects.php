@@ -14,11 +14,22 @@ $total_projects = ($result_count) ? $result_count->fetch_assoc()['total'] : 0;
 $total_pages = ceil($total_projects / $limit);
 
 // Fetch projects for the current page
-$sql_projects = "SELECT * FROM projects WHERE visibility = 'Public' AND LOWER(status) IN ('published', 'publish', 'active', 'inprogress', 'accepted') ORDER BY posted_at DESC LIMIT $limit OFFSET $offset";
+$sql_projects = "
+    SELECT p.*,
+           COALESCE(o.Name, 'Organization') AS company,
+           COALESCE(pc.category_name, 'General') AS category,
+           CONCAT(COALESCE(p.duration_weeks, 8), ' Weeks') AS duration,
+           (SELECT GROUP_CONCAT(ps.skill_name SEPARATOR ', ') FROM project_skills ps WHERE ps.project_id = p.id) AS tech_stack
+    FROM projects p
+    LEFT JOIN organization o ON p.organization_email = o.Email
+    LEFT JOIN project_categories pc ON p.category_id = pc.category_id
+    WHERE p.visibility = 'Public' AND LOWER(p.status) IN ('published', 'publish', 'active', 'inprogress', 'accepted')
+    ORDER BY p.posted_at DESC LIMIT $limit OFFSET $offset
+";
 $result_projects = $conn->query($sql_projects);
 
-$page_css = "Assets/CSS/projects.css";
-include '../Includes/header.php';
+$page_css = "Assets/CSS/LandingPage/projects.css";
+include '../Includes/landing_layout/landing_header.php';
 ?>
 
 <div class="projects-container">
@@ -65,8 +76,8 @@ include '../Includes/header.php';
                             <div class="tag <?php echo htmlspecialchars($project['tag_class'] ?? ''); ?>">
                                 <?php echo htmlspecialchars($project['tag']); ?></div>
                         <?php endif; ?>
-                        <h3 class="project-title"><?php echo htmlspecialchars($project['title']); ?></h3>
-                        <div class="project-company"><?php echo htmlspecialchars($project['company']); ?></div>
+                        <h3 class="project-title"><?php echo htmlspecialchars($project['title'] ?? 'Untitled Project'); ?></h3>
+                        <div class="project-company"><?php echo htmlspecialchars($project['company'] ?? 'Organization'); ?></div>
 
                         <div class="tech-stack">
                             <?php
@@ -82,12 +93,12 @@ include '../Includes/header.php';
                         </div>
 
                         <div class="project-meta">
-                            <span>🕒 <?php echo htmlspecialchars($project['duration']); ?></span>
-                            <span>👥 <?php echo htmlspecialchars($project['members']); ?> Members</span>
+                            <span>🕒 <?php echo htmlspecialchars($project['duration'] ?? '8 Weeks'); ?></span>
+                            <span>👥 <?php echo htmlspecialchars($project['members'] ?? '1'); ?> Members</span>
                         </div>
 
                         <div class="project-deadline">
-                            📅 Deadline: <?php echo htmlspecialchars($project['deadline']); ?>
+                            📅 Deadline: <?php echo htmlspecialchars($project['deadline'] ?? 'Not Specified'); ?>
                         </div>
 
                         <div class="project-actions">
@@ -169,4 +180,4 @@ include '../Includes/header.php';
     </div>
 </div>
 
-<?php include '../Includes/footer.php'; ?>
+<?php include '../Includes/landing_layout/landing_footer.php'; ?>

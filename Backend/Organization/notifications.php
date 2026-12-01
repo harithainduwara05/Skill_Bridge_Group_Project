@@ -103,7 +103,7 @@ $nq = $conn->prepare("SELECT notification_id, title, message, type, status, crea
 $nq->bind_param("s", $organization_email);
 $nq->execute();
 
-// named $orgNotifications (not $notifications): Includes/dash_header.php uses
+// named $orgNotifications (not $notifications): Includes/actor_layout/actor_header.php uses
 // $notifications for the bell dropdown and would overwrite this list
 $orgNotifications = [];
 foreach ($nq->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {

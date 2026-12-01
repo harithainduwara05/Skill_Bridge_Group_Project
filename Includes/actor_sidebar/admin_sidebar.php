@@ -1,7 +1,7 @@
 <?php
 $currentPage = basename($_SERVER['PHP_SELF']);
-require_once __DIR__.'/../Backend/Admin/loader.php';
-require_once __DIR__ . '/../Config/db.php';
+require_once __DIR__ . '/../../Backend/Admin/loader.php';
+require_once __DIR__ . '/../../Config/db.php';
 
 $objectForComplain = new ComplaintManagement($conn);
 $activeComplaintsCount =$objectForComplain->getActiveComplainCount();
@@ -22,7 +22,7 @@ $activeProjectCount=(int)$objectForProject->getCountWhere('Project','status','re
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
         rel="stylesheet">
-    <link rel="stylesheet" href="../../Assets/CSS/dashboard.css">
+    <link rel="stylesheet" href="../../Assets/CSS/index.css">
     <link rel="stylesheet" href="../../Assets/CSS/Admin/index.css">
     <script src="../../Assets/JS/Admin/admin_core.js"></script>
 </head>

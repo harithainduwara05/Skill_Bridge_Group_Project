@@ -1,15 +1,3 @@
-<?php if (!defined('COMPANY_DASHBOARD_FOOTER_INCLUDED')): ?>
-    <footer class="footer">
-        <div>&copy; 2026 SkillBridge. All rights reserved.</div>
-        <div class="footer-links">
-            <a href="/Skill_Bridge_Group_Project/help_center.php">Help Center</a>
-            <a href="javascript:void(0)" onclick="openFooterPolicyModal('privacy')">Privacy Policy</a>
-            <a href="javascript:void(0)" onclick="openFooterPolicyModal('terms')">Terms of Service</a>
-        </div>
-    </footer>
-<?php endif; ?>
-</div><!-- end main-wrapper -->
-
 <!-- Reusable Footer Policy & Rules Modal -->
 <style>
     .sb-policy-backdrop {
@@ -126,6 +114,8 @@
 
 <script>
     (function () {
+        if (window.openFooterPolicyModal) return;
+
         const policyContent = {
             privacy: {
                 title: 'SkillBridge Privacy Policy',
@@ -203,5 +193,3 @@
         });
     })();
 </script>
-</body>
-</html>
