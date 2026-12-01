@@ -56,9 +56,9 @@ $images = ['project1.png', 'project2.webp', 'project3.jpg', 'project4.png', 'pro
         <div class="filter-group">
             <label class="filter-label" for="statusFilter">Filters:</label>
             <select class="filter-select" id="statusFilter" name="filter_status" onchange="this.form.submit();">
-                <option value="all" <?= $filters['filter_status'] === 'all' ? 'selected' : '' ?>>Projects: All Projects</option>
-                <option value="active" <?= $filters['filter_status'] === 'active' ? 'selected' : '' ?>>Projects: Active Projects</option>
-                <option value="not_applied" <?= $filters['filter_status'] === 'not_applied' ? 'selected' : '' ?>>Projects: Not Applied Yet</option>
+                <option value="all" <?= $filters['filter_status'] === 'all' ? 'selected' : '' ?>>All Projects</option>
+                <option value="active" <?= $filters['filter_status'] === 'active' ? 'selected' : '' ?>>Active Projects</option>
+                <option value="not_applied" <?= $filters['filter_status'] === 'not_applied' ? 'selected' : '' ?>>Not Applied Yet</option>
             </select>
             <select class="filter-select" id="categoryFilter" name="category" onchange="this.form.submit();">
                 <option value="">Category: All</option>

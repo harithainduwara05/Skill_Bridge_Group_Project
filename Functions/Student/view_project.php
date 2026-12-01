@@ -260,7 +260,7 @@ include __DIR__ . '/../../Includes/dash_header.php';
                         <p id="propFieldFeedback">-</p>
                     </div>
 
-                    <div class="proposal-attachment-box" id="propAttachmentWrap" hidden>
+                    <div class="proposal-attachment-box" id="propAttachmentWrap" style="display: none;">
                         <div>
                             <label>Submitted Document</label>
                             <div class="proposal-file-name" id="propFileName"></div>
@@ -273,10 +273,6 @@ include __DIR__ . '/../../Includes/dash_header.php';
                                 <i class="fa-solid fa-download"></i> Download
                             </a>
                         </div>
-                    </div>
-
-                    <div class="proposal-attachment-empty" id="propAttachmentEmpty" hidden>
-                        No document was attached with this proposal.
                     </div>
                 </div>
 
@@ -329,21 +325,20 @@ include __DIR__ . '/../../Includes/dash_header.php';
                 }
 
                 const attachWrap = document.getElementById("propAttachmentWrap");
-                const attachEmpty = document.getElementById("propAttachmentEmpty");
                 const fileNameEl = document.getElementById("propFileName");
                 const viewBtn = document.getElementById("propViewBtn");
                 const dlBtn = document.getElementById("propDownloadBtn");
 
-                if (payload.download_url && payload.file_name) {
-                    fileNameEl.textContent = payload.file_name;
-                    viewBtn.href = payload.view_url || payload.download_url;
-                    dlBtn.href = payload.download_url;
-                    dlBtn.setAttribute("download", payload.file_name);
-                    attachWrap.hidden = false;
-                    attachEmpty.hidden = true;
-                } else {
-                    attachWrap.hidden = true;
-                    attachEmpty.hidden = false;
+                if (attachWrap) {
+                    if (payload.download_url && payload.file_name) {
+                        fileNameEl.textContent = payload.file_name;
+                        viewBtn.href = payload.view_url || payload.download_url;
+                        dlBtn.href = payload.download_url;
+                        dlBtn.setAttribute("download", payload.file_name);
+                        attachWrap.style.display = "flex";
+                    } else {
+                        attachWrap.style.display = "none";
+                    }
                 }
 
                 modal.hidden = false;
