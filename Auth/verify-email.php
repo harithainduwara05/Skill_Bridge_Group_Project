@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . '/Session/Session.php';
-require_once __DIR__ . '/Config/db.php';
+require_once __DIR__ . '/../Session/Session.php';
+require_once __DIR__ . '/../Config/db.php';
 
 // Ensure user actually needs to verify or has just verified
 $emailToVerify = $_SESSION['verify_email'] ?? null;
@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['code'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SkillBridge - Verify Email</title>
-    <link rel="stylesheet" href="Assets/CSS/verify-style.css">
+    <link rel="stylesheet" href="../Assets/CSS/Auth/verify-style.css">
 </head>
 
 <body>
@@ -93,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['code'])) {
                 <p class="verify-subtitle">Your account is now fully active. Welcome to the<br>SkillBridge academic
                     workspace.</p>
 
-                <a href="Auth/login.php" class="btn-primary">Go to Login Page</a>
+                <a href="login.php" class="btn-primary">Go to Login Page</a>
                 <?php unset($_SESSION['verified']); ?>
             <?php else: ?>
                 <!-- Verification Form State -->

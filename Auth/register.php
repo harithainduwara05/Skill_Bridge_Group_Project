@@ -1,14 +1,23 @@
 <?php
-require_once 'Auth/Registation_handler.php';
-require_once __DIR__ . '/Includes/register-header.php';
+require_once __DIR__ . '/Registation_handler.php';
+require_once __DIR__ . '/../Session/Session.php';
 $facultyMap = fetchFacultyMap($conn);   // faculties from the database for the student form
 ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SkillBridge - Create Account</title>
+  <link rel="stylesheet" href="../Assets/CSS/Auth/register-style.css">
+</head>
+<body>
 
 <div class="page-wrap">
 
   <div class="side-panel">
-    <a href="index.php" class="brand" title="Back to SkillBridge Home" style="text-decoration:none;">
-      <img src="Assets/Images/logo.png" alt="SkillBridge" class="brand-logo">
+    <a href="../index.php" class="brand" title="Back to SkillBridge Home" style="text-decoration:none;">
+      <img src="../Assets/Images/logo.png" alt="SkillBridge" class="brand-logo">
     </a>
     <h1>Empower Your Career Journey</h1>
     <p>Connect with organizations, collaborate on academic projects, and unlock opportunities designed for future
@@ -166,7 +175,7 @@ $facultyMap = fetchFacultyMap($conn);   // faculties from the database for the s
 
         <label class="terms">
           <input type="checkbox" name="agree" required>
-          <span>I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</span>
+          <span>I agree to the <a href="javascript:void(0)" onclick="event.preventDefault(); event.stopPropagation(); openFooterPolicyModal('terms');">Terms of Service</a> and <a href="javascript:void(0)" onclick="event.preventDefault(); event.stopPropagation(); openFooterPolicyModal('privacy');">Privacy Policy</a>.</span>
         </label>
 
         <button type="submit" class="btn-submit">Create Student Account</button>
@@ -261,7 +270,7 @@ $facultyMap = fetchFacultyMap($conn);   // faculties from the database for the s
 
         <label class="terms">
           <input type="checkbox" name="agree" required>
-          <span>I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</span>
+          <span>I agree to the <a href="javascript:void(0)" onclick="event.preventDefault(); event.stopPropagation(); openFooterPolicyModal('terms');">Terms of Service</a> and <a href="javascript:void(0)" onclick="event.preventDefault(); event.stopPropagation(); openFooterPolicyModal('privacy');">Privacy Policy</a>.</span>
         </label>
 
         <button type="submit" class="btn-submit">Create Organization Account</button>
@@ -357,13 +366,13 @@ $facultyMap = fetchFacultyMap($conn);   // faculties from the database for the s
 
         <label class="terms">
           <input type="checkbox" name="agree" required>
-          <span>I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</span>
+          <span>I agree to the <a href="javascript:void(0)" onclick="event.preventDefault(); event.stopPropagation(); openFooterPolicyModal('terms');">Terms of Service</a> and <a href="javascript:void(0)" onclick="event.preventDefault(); event.stopPropagation(); openFooterPolicyModal('privacy');">Privacy Policy</a>.</span>
         </label>
 
         <button type="submit" class="btn-submit">Create Company Account</button>
       </form>
 
-      <p class="signin-link">Already have an account? <a href="Auth/login.php">Sign In</a></p>
+      <p class="signin-link">Already have an account? <a href="login.php">Sign In</a></p>
     </div>
   </div>
 
@@ -619,4 +628,7 @@ $facultyMap = fetchFacultyMap($conn);   // faculties from the database for the s
 </script>
 
 <?php unset($_SESSION['old']); ?>
-<?php require_once __DIR__ . '/Includes/register-footer.php'; ?>
+<?php include __DIR__ . '/../Includes/policy_modal.php'; ?>
+<script src="../Assets/JS/register.js"></script>
+</body>
+</html>
