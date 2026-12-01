@@ -20,7 +20,7 @@ include __DIR__ . '/../../Includes/dash_header.php';
     <div class="proposal-header">
         <div class="breadcrumb"><a href="projects.php">Projects</a><span>&gt;</span><a href="view_project.php?id=<?= $id ?>">View Project</a><span>&gt;</span><strong>Submit Proposal</strong></div>
         <h1>New Proposal Submission</h1>
-        <p>Detailed approach and portfolio attachment for this project opportunity.</p>
+        <p>Detailed approach and optional supporting attachment for this project opportunity.</p>
     </div>
     <?php if ($applied): ?>
         <p class="project-alert">You have already submitted an application for this project.</p>
@@ -35,7 +35,6 @@ include __DIR__ . '/../../Includes/dash_header.php';
                     <div class="proposal-card">
                         <label for="proposalTitle">Proposal Title</label>
                         <input id="proposalTitle" name="title" type="text" minlength="3" maxlength="255" placeholder="e.g. Building an AI Dashboard System" required>
-                        <small>A concise name for your application approach.</small>
                         <label for="proposalIntro">Description</label>
                         <textarea id="proposalIntro" name="introduction" rows="5" minlength="15" maxlength="2500" placeholder="Introduce yourself and explain why you are a good fit..." required></textarea>
                         <label for="proposalApproach">Solution Approach</label>
@@ -45,8 +44,9 @@ include __DIR__ . '/../../Includes/dash_header.php';
                         <div class="mini-card proposal-skills-card">
                             <h3>Technologies Used</h3>
                             <div class="skill-tags"><?php foreach ($tags as $tag): ?><span><?= projectEsc($tag) ?></span><?php endforeach; ?></div>
-                            <label for="proposalSkills">Your Relevant Skills</label>
+                            <label for="proposalSkills">Your Relevant Skills (comma-separated)</label>
                             <input id="proposalSkills" class="proposal-skills-input" type="text" name="skills" maxlength="600" placeholder="PHP, MySQL, React" aria-label="Relevant skills separated by commas">
+                            <div class="skill-tags" id="proposalSkillPreview" style="margin-top:10px;" aria-label="Your relevant skills tags"></div>
                         </div>
                         <div class="mini-card">
                             <h3>Role Interested In</h3>
@@ -61,12 +61,12 @@ include __DIR__ . '/../../Includes/dash_header.php';
                 </div>
                 <div class="proposal-right">
                     <div class="upload-card">
-                        <h2><i class="fa-solid fa-paperclip"></i> Attachments</h2>
-                        <p>Attach a resume, portfolio, or supporting document (PDF, JPG, PNG, or WebP, up to 5 MB).</p>
+                        <h2><i class="fa-solid fa-paperclip"></i> Attachments (Optional)</h2>
+                        <p>Optional: Attach a resume, portfolio, or supporting document (PDF, JPG, PNG, or WebP, up to 5 MB).</p>
                         <label class="upload-box" for="proposalAttachment">
                             <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
-                            <strong>Choose an attachment</strong>
-                            <small id="proposalFileLabel">Click to select a PDF or image</small>
+                            <strong>Choose an optional attachment</strong>
+                            <small id="proposalFileLabel">No file required — click to select a PDF or image</small>
                             <input id="proposalAttachment" name="portfolio_attachment" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp">
                         </label>
                         <button class="proposal-clear-file" id="proposalClearFile" type="button" hidden>Remove selected file</button>
@@ -87,9 +87,12 @@ const proposalForm = document.getElementById('studentProposalForm');
 const proposalFileInput = document.getElementById('proposalAttachment');
 const proposalFileLabel = document.getElementById('proposalFileLabel');
 const proposalClearFile = document.getElementById('proposalClearFile');
+const proposalSkillsInput = document.getElementById('proposalSkills');
+const proposalSkillPreview = document.getElementById('proposalSkillPreview');
 const proposalHasLetters = /[A-Za-z]/;
 const proposalAllowedExts = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
 const proposalMaxBytes = 5 * 1024 * 1024;
+const defaultProposalFilePrompt = 'No file required — click to select a PDF or image';
 
 function failProposalField(el, message) {
     if (!el) return false;
@@ -97,6 +100,32 @@ function failProposalField(el, message) {
     el.reportValidity();
     el.focus();
     return false;
+}
+
+function parseProposalSkills(rawValue) {
+    const seen = new Set();
+    const result = [];
+    (rawValue || '').split(',').forEach(part => {
+        const clean = part.trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (!seen.has(key)) {
+            seen.add(key);
+            result.push(clean);
+        }
+    });
+    return result;
+}
+
+function renderProposalSkillPreview() {
+    if (!proposalSkillPreview || !proposalSkillsInput) return;
+    const skills = parseProposalSkills(proposalSkillsInput.value);
+    proposalSkillPreview.replaceChildren();
+    skills.forEach(skill => {
+        const badge = document.createElement('span');
+        badge.textContent = skill;
+        proposalSkillPreview.appendChild(badge);
+    });
 }
 
 function validateProposalText(el, label, minLen, maxLen) {
@@ -142,6 +171,17 @@ function validateProposalAttachmentFile(file) {
     return true;
 }
 
+if (proposalSkillsInput) {
+    proposalSkillsInput.addEventListener('input', renderProposalSkillPreview);
+    proposalSkillsInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            renderProposalSkillPreview();
+        }
+    });
+    renderProposalSkillPreview();
+}
+
 if (proposalForm) {
     proposalForm.querySelectorAll('input, textarea, select').forEach(el => {
         el.addEventListener('input', () => el.setCustomValidity(''));
@@ -152,13 +192,12 @@ if (proposalForm) {
         const titleEl = document.getElementById('proposalTitle');
         const introEl = document.getElementById('proposalIntro');
         const approachEl = document.getElementById('proposalApproach');
-        const skillsEl = document.getElementById('proposalSkills');
         const roleEl = proposalForm.querySelector('select[name="role"]');
 
         if (!validateProposalText(titleEl, 'Proposal Title', 3, 255) ||
             !validateProposalText(introEl, 'Description', 15, 2500) ||
             !validateProposalText(approachEl, 'Solution Approach', 15, 4000) ||
-            !validateProposalSkills(skillsEl)) {
+            !validateProposalSkills(proposalSkillsInput)) {
             event.preventDefault();
             return;
         }
@@ -181,14 +220,14 @@ if (proposalFileInput) {
     proposalFileInput.addEventListener('change', () => {
         const file = proposalFileInput.files[0];
         if (!file) {
-            proposalFileLabel.textContent = 'Click to select a PDF or image';
+            proposalFileLabel.textContent = defaultProposalFilePrompt;
             proposalClearFile.hidden = true;
             proposalFileInput.setCustomValidity('');
             return;
         }
         if (!validateProposalAttachmentFile(file)) {
             proposalFileInput.value = '';
-            proposalFileLabel.textContent = 'Click to select a PDF or image';
+            proposalFileLabel.textContent = defaultProposalFilePrompt;
             proposalClearFile.hidden = true;
             return;
         }
@@ -198,7 +237,7 @@ if (proposalFileInput) {
     proposalClearFile.addEventListener('click', () => {
         proposalFileInput.value = '';
         proposalFileInput.setCustomValidity('');
-        proposalFileLabel.textContent = 'Click to select a PDF or image';
+        proposalFileLabel.textContent = defaultProposalFilePrompt;
         proposalClearFile.hidden = true;
     });
 }
