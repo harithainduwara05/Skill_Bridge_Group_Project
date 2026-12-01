@@ -15,14 +15,13 @@ if ($email === '') {
 
 $repo = new StudentInternshipRepository($conn);
 $filterStatus = strtolower(trim((string) ($_GET['status'] ?? 'all')));
-$allowedFilters = ['all', 'pending', 'shortlisted', 'under_review', 'accepted', 'rejected'];
+$allowedFilters = ['all', 'pending', 'under_review', 'accepted', 'rejected'];
 if (!in_array($filterStatus, $allowedFilters, true)) {
     $filterStatus = 'all';
 }
 
 $stats = [
     'pending'      => 0,
-    'shortlisted'  => 0,
     'under_review' => 0,
     'accepted'     => 0,
     'rejected'     => 0,
@@ -106,10 +105,6 @@ try {
                 $statusKey = 'rejected';
                 $statusLabel = 'Rejected';
                 $stats['rejected']++;
-            } elseif ($stLower === 'shortlisted') {
-                $statusKey = 'shortlisted';
-                $statusLabel = 'Shortlisted';
-                $stats['shortlisted']++;
             } elseif (in_array($stLower, ['under review', 'under_review', 'review'], true)) {
                 $statusKey = 'under_review';
                 $statusLabel = 'Under Review';
@@ -198,10 +193,10 @@ include __DIR__ . '/../../Includes/dash_header.php';
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon interview"><i class="fa-solid fa-star"></i></div>
+            <div class="stat-icon interview"><i class="fa-solid fa-magnifying-glass"></i></div>
             <div class="stat-content">
-                <span>SHORTLISTED / REVIEW</span>
-                <strong><?= str_pad((string) ($stats['shortlisted'] + $stats['under_review']), 2, '0', STR_PAD_LEFT) ?></strong>
+                <span>UNDER REVIEW</span>
+                <strong><?= str_pad((string) $stats['under_review'], 2, '0', STR_PAD_LEFT) ?></strong>
             </div>
         </div>
 
@@ -223,7 +218,6 @@ include __DIR__ . '/../../Includes/dash_header.php';
                 <select name="status" id="statusFilter" onchange="document.getElementById('statusFilterForm').submit();">
                     <option value="all" <?= $filterStatus === 'all' ? 'selected' : '' ?>>All Statuses</option>
                     <option value="pending" <?= $filterStatus === 'pending' ? 'selected' : '' ?>>Pending</option>
-                    <option value="shortlisted" <?= $filterStatus === 'shortlisted' ? 'selected' : '' ?>>Shortlisted</option>
                     <option value="under_review" <?= $filterStatus === 'under_review' ? 'selected' : '' ?>>Under Review</option>
                     <option value="accepted" <?= $filterStatus === 'accepted' ? 'selected' : '' ?>>Accepted</option>
                     <option value="rejected" <?= $filterStatus === 'rejected' ? 'selected' : '' ?>>Rejected</option>

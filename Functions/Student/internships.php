@@ -39,7 +39,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '')
         try {
             $savedNow = $repo->toggleSaved($email, (int) $targetId);
             $_SESSION['student_internship_flash'] = [
-                'text'  => $savedNow ? 'Internship saved successfully.' : 'Internship removed successfully.',
+                'text'  => $savedNow ? 'Internship saved' : 'Removed from saved',
                 'error' => false,
             ];
         } catch (Throwable $e) {
@@ -133,6 +133,7 @@ include __DIR__ . '/../../Includes/dash_header.php';
 
     <?php if ($flash): ?>
         <div class="internship-toast <?= !empty($flash['error']) ? 'error' : '' ?>" id="internshipToast" role="status">
+            <i class="fa-solid <?= !empty($flash['error']) ? 'fa-circle-exclamation' : 'fa-circle-check' ?>"></i>
             <span><?= internEsc((string) $flash['text']) ?></span>
             <button type="button" onclick="this.parentElement.remove()" aria-label="Close">&times;</button>
         </div>
@@ -158,7 +159,7 @@ include __DIR__ . '/../../Includes/dash_header.php';
 
         <div class="filter-box">
             <label for="industryFilter">Industry</label>
-            <select id="industryFilter" name="industry">
+            <select id="industryFilter" name="industry" onchange="this.form.submit();">
                 <option value="">All Industries</option>
                 <?php foreach ($industries as $ind): ?>
                     <option value="<?= internEsc($ind) ?>" <?= $filters['industry'] === $ind ? 'selected' : '' ?>>
@@ -170,7 +171,7 @@ include __DIR__ . '/../../Includes/dash_header.php';
 
         <div class="filter-box">
             <label for="locationFilter">Work Mode</label>
-            <select id="locationFilter" name="work_mode">
+            <select id="locationFilter" name="work_mode" onchange="this.form.submit();">
                 <option value="">All Work Modes</option>
                 <?php foreach (['Remote', 'On-site', 'Hybrid'] as $mode): ?>
                     <option value="<?= internEsc($mode) ?>" <?= strcasecmp($filters['work_mode'], $mode) === 0 ? 'selected' : '' ?>>
@@ -182,7 +183,7 @@ include __DIR__ . '/../../Includes/dash_header.php';
 
         <div class="filter-box">
             <label for="scheduleFilter">Schedule</label>
-            <select id="scheduleFilter" name="schedule">
+            <select id="scheduleFilter" name="schedule" onchange="this.form.submit();">
                 <option value="">All Schedules</option>
                 <?php foreach (['Full-time', 'Part-time'] as $sched): ?>
                     <option value="<?= internEsc($sched) ?>" <?= strcasecmp($filters['schedule'], $sched) === 0 ? 'selected' : '' ?>>
@@ -193,7 +194,6 @@ include __DIR__ . '/../../Includes/dash_header.php';
         </div>
 
         <div class="filter-action">
-            <button type="submit" class="filter-submit-btn">Filter</button>
             <a href="internships.php" class="clear-filter">
                 <i class="fa-solid fa-filter-circle-xmark"></i> Clear
             </a>
@@ -294,6 +294,18 @@ document.addEventListener("DOMContentLoaded", function () {
     const toast = document.getElementById("internshipToast");
     if (toast) {
         setTimeout(() => toast.remove(), 3500);
+    }
+
+    const filterForm = document.getElementById("internshipFilterForm");
+    const searchInput = document.getElementById("searchFilter");
+    if (filterForm && searchInput) {
+        let searchTimer = null;
+        searchInput.addEventListener("input", function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                filterForm.submit();
+            }, 400);
+        });
     }
 });
 </script>

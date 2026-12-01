@@ -281,13 +281,13 @@ CREATE TABLE `internship_applications` (
 --
 
 INSERT INTO `internship_applications` (`application_id`, `Email`, `internship_id`, `application_title`, `cover_note`, `relevant_experience`, `selection_rationale`, `resume_file`, `status`, `applied_date`) VALUES
-(1, '2024is058@stu.ucsc.cmb.ac.lk', 1, NULL, NULL, NULL, NULL, NULL, 'Shortlisted', '2026-08-25'),
-(2, '2024is058@stu.ucsc.cmb.ac.lk', 3, NULL, NULL, NULL, NULL, NULL, 'Under Review', '2026-08-28'),
-(3, '2024is001@stu.ucsc.cmb.ac.lk', 2, NULL, NULL, NULL, NULL, NULL, 'Accepted', '2026-08-22'),
-(4, '2024is001@stu.ucsc.cmb.ac.lk', 6, NULL, NULL, NULL, NULL, NULL, 'Shortlisted', '2026-08-26'),
-(5, '2024is015@stu.ucsc.cmb.ac.lk', 1, NULL, NULL, NULL, NULL, NULL, 'Accepted', '2026-08-20'),
-(6, '2024is032@stu.ucsc.cmb.ac.lk', 4, NULL, NULL, NULL, NULL, NULL, 'Pending', '2026-09-01'),
-(7, '2024is044@stu.ucsc.cmb.ac.lk', 5, NULL, NULL, NULL, NULL, NULL, 'Under Review', '2026-08-30');
+(1, '2024is078@stu.ucsc.cmb.ac.lk', 1, 'UI/UX Designer Intern Application', 'I am a third-year Information Systems undergraduate at UCSC with hands-on experience designing clean interfaces and building full-stack web and mobile applications.', 'Built UI layouts and backends for campus software and team projects on SkillBridge, working with Flutter, Python, and Docker.', 'I combine user-focused interface design with technical awareness of frontend and backend constraints so designs can be implemented smoothly.', 'Assets/Uploads/internship_resumes/resume_5_1795869930_0f338e7c.pdf', 'Pending', '2026-08-25'),
+(2, '2024is058@stu.ucsc.cmb.ac.lk', 3, 'Associate Software Engineer Intern Application', 'I am a second-year Information Systems student at UCSC focused on full-stack web engineering, REST APIs, and containerized deployments.', 'Developed the SkillBridge platform and microservices backends using PHP, MySQL, React, and Docker.', 'I write clean, maintainable code, pick up new stacks quickly, and collaborate reliably across agile teams.', 'Assets/Uploads/internship_resumes/resume_5_1795870124_8b0b395f.pdf', 'Under Review', '2026-08-28'),
+(3, '2024is078@stu.ucsc.cmb.ac.lk', 2, 'Backend Developer Intern Application', 'I am an Information Systems student at UCSC interested in building reliable backend services and data pipelines.', 'Implemented backend services and database integrations across collaborative student projects using Python and structured SQL.', 'I bring strong problem-solving habits, clear communication, and ownership from design through testing.', 'Assets/Uploads/internship_resumes/resume_5_1795870180_3baa7448.pdf', 'Accepted', '2026-08-22'),
+(4, '2024is001@stu.ucsc.cmb.ac.lk', 6, 'Mobile Application Developer Intern Application', 'I am a second-year Computer Science undergraduate at UCSC passionate about cross-platform mobile development and applied machine learning.', 'Built a CNN-based dermatology mobile application with Flutter and PyTorch, alongside collaborative mobile team projects.', 'My practical Flutter experience and focus on responsive mobile UX allow me to contribute to feature delivery right away.', NULL, 'Pending', '2026-08-26'),
+(5, '2024is015@stu.ucsc.cmb.ac.lk', 1, 'UI/UX Designer Intern Application', 'I am a third-year Software Engineering student at UCSC specializing in UI/UX design systems, accessibility, and frontend implementation.', 'Created design tokens, wireframes, and interactive Figma prototypes for a FinTech digital wallet and worked with CSS/Sass and UI/UX research.', 'I translate user research and accessibility standards into cohesive, developer-ready designs.', NULL, 'Accepted', '2026-08-20'),
+(6, '2024is032@stu.ucsc.cmb.ac.lk', 4, 'Cloud Integration Intern Application', 'I am a first-year Information Systems student at UCSC focused on network security, Linux administration, and backend reliability.', 'Built an automated Python network security scanner and worked with Linux system administration and security workflows.', 'I approach integration and security tasks methodically and take care to validate edge cases and system stability.', NULL, 'Pending', '2026-09-01'),
+(7, '2024is044@stu.ucsc.cmb.ac.lk', 5, 'Full-Stack Developer Intern Application', 'I am a third-year Computer Science student at UCSC with interests in data-driven web applications, containers, and cloud tooling.', 'Developed a real-time Kubernetes analytics dashboard and collaborated on full-stack academic and team software projects.', 'I adapt quickly to modern codebases, communicate clearly with teammates, and stay focused on shipping working features.', NULL, 'Under Review', '2026-08-30');
 
 -- --------------------------------------------------------
 
@@ -494,7 +494,7 @@ CREATE TABLE `notifications` (
 --
 
 INSERT INTO `notifications` (`notification_id`, `Email`, `title`, `message`, `type`, `status`, `created_at`) VALUES
-(1, '2024is078@stu.ucsc.cmb.ac.lk', 'Application Shortlisted', 'Congratulations! Your application for UI/UX Designer Intern has been shortlisted.', 'application', 'Read', '2026-08-26 04:30:00'),
+(1, '2024is078@stu.ucsc.cmb.ac.lk', 'Application Accepted', 'Congratulations! Your application for UI/UX Designer Intern has been accepted.', 'application', 'Read', '2026-08-26 04:30:00'),
 (2, '2024is078@stu.ucsc.cmb.ac.lk', 'New Project Invitation', 'You have been invited to collaborate on the project \"Smart Campus Energy Monitor\".', 'project', 'Unread', '2026-09-01 09:00:00'),
 (3, '2024is078@stu.ucsc.cmb.ac.lk', 'Application Accepted', 'Global Retail has accepted your application for Backend Developer Intern!', 'application', 'Read', '2026-08-24 10:50:00'),
 (4, 'hr@company.com', 'New Candidate Application', 'Haritha Induwara has applied for the Mobile Application Developer Intern position.', 'candidate', 'Unread', '2026-08-29 03:45:00'),

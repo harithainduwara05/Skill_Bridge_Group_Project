@@ -63,49 +63,54 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
     $uploadedPath = null;
     try {
-        if (isset($_FILES['resume_file']) && (int) ($_FILES['resume_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            $file = $_FILES['resume_file'];
-            if ((int) ($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-                throw new InvalidArgumentException('Resume upload failed.');
-            }
-            if ((int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
-                throw new InvalidArgumentException('Resume file must be 10MB or smaller.');
-            }
-            $ext = strtolower((string) pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
-            if (!in_array($ext, ['pdf', 'doc', 'docx'], true)) {
-                throw new InvalidArgumentException('Resume must be a PDF, DOC, or DOCX file.');
-            }
-
-            $projectRoot = dirname(__DIR__, 2);
-            $uploadsBase = $projectRoot . DIRECTORY_SEPARATOR . 'Assets' . DIRECTORY_SEPARATOR . 'Uploads';
-            $uploadDir = $uploadsBase . DIRECTORY_SEPARATOR . 'internship_resumes';
-
-            if (!is_dir($uploadsBase)) {
-                @mkdir($uploadsBase, 0777, true);
-            }
-            if (!is_dir($uploadDir)) {
-                @mkdir($uploadDir, 0777, true);
-            }
-            clearstatcache(true, $uploadDir);
-
-            if (!is_dir($uploadDir)) {
-                throw new RuntimeException('Unable to create resume upload directory. Check permissions on Assets/Uploads.');
-            }
-            if (!is_writable($uploadDir)) {
-                @chmod($uploadDir, 0777);
-                clearstatcache(true, $uploadDir);
-                if (!is_writable($uploadDir)) {
-                    throw new RuntimeException('Resume upload directory is not writable by the web server.');
-                }
-            }
-
-            $storedName = 'resume_' . (int) $id . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-            $targetFile = $uploadDir . DIRECTORY_SEPARATOR . $storedName;
-            if (!move_uploaded_file((string) $file['tmp_name'], $targetFile)) {
-                throw new RuntimeException('Failed to store uploaded resume.');
-            }
-            $uploadedPath = 'Assets/Uploads/internship_resumes/' . $storedName;
+        if (!isset($_FILES['resume_file']) || (int) ($_FILES['resume_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            throw new InvalidArgumentException('Please attach your Resume / CV (PDF, DOC, or DOCX) before submitting your internship application.');
         }
+
+        $file = $_FILES['resume_file'];
+        if ((int) ($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+            throw new InvalidArgumentException('Resume upload failed.');
+        }
+        if ((int) ($file['size'] ?? 0) <= 0) {
+            throw new InvalidArgumentException('Uploaded resume file is empty.');
+        }
+        if ((int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
+            throw new InvalidArgumentException('Resume file must be 10MB or smaller.');
+        }
+        $ext = strtolower((string) pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+        if (!in_array($ext, ['pdf', 'doc', 'docx'], true)) {
+            throw new InvalidArgumentException('Resume must be a PDF, DOC, or DOCX file.');
+        }
+
+        $projectRoot = dirname(__DIR__, 2);
+        $uploadsBase = $projectRoot . DIRECTORY_SEPARATOR . 'Assets' . DIRECTORY_SEPARATOR . 'Uploads';
+        $uploadDir = $uploadsBase . DIRECTORY_SEPARATOR . 'internship_resumes';
+
+        if (!is_dir($uploadsBase)) {
+            @mkdir($uploadsBase, 0777, true);
+        }
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0777, true);
+        }
+        clearstatcache(true, $uploadDir);
+
+        if (!is_dir($uploadDir)) {
+            throw new RuntimeException('Unable to create resume upload directory. Check permissions on Assets/Uploads.');
+        }
+        if (!is_writable($uploadDir)) {
+            @chmod($uploadDir, 0777);
+            clearstatcache(true, $uploadDir);
+            if (!is_writable($uploadDir)) {
+                throw new RuntimeException('Resume upload directory is not writable by the web server.');
+            }
+        }
+
+        $storedName = 'resume_' . (int) $id . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $targetFile = $uploadDir . DIRECTORY_SEPARATOR . $storedName;
+        if (!move_uploaded_file((string) $file['tmp_name'], $targetFile)) {
+            throw new RuntimeException('Failed to store uploaded resume.');
+        }
+        $uploadedPath = 'Assets/Uploads/internship_resumes/' . $storedName;
 
         $repo->submitApplication($email, (int) $id, $formData + ['resume_file' => $uploadedPath]);
         header('Location: applications.php?applied=1', true, 303);
@@ -193,13 +198,13 @@ include __DIR__ . '/../../Includes/dash_header.php';
 
         <div class="application-right">
             <section class="upload-card">
-                <h2><i class="fa-solid fa-paperclip"></i> Resume / CV</h2>
-                <p>Attach your resume (PDF, DOC, or DOCX, max 10MB).</p>
+                <h2><i class="fa-solid fa-paperclip"></i> Resume / CV *</h2>
+                <p>Attach your resume (PDF, DOC, or DOCX, max 10MB). Required to submit.</p>
                 <div class="upload-box" id="resumeDropBox">
                     <i class="fa-solid fa-cloud-arrow-up"></i>
-                    <strong id="resumeUploadLabel">Choose Resume File</strong>
-                    <small id="resumeUploadHint">PDF, DOC, DOCX up to 10MB</small>
-                    <input type="file" id="resumeFileInput" name="resume_file" accept=".pdf,.doc,.docx,application/pdf">
+                    <strong id="resumeUploadLabel">Choose Resume File *</strong>
+                    <small id="resumeUploadHint">PDF, DOC, DOCX up to 10MB (Required)</small>
+                    <input type="file" id="resumeFileInput" name="resume_file" accept=".pdf,.doc,.docx,application/pdf" required>
                 </div>
             </section>
 
@@ -239,8 +244,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 labelEl.textContent = f.name;
                 hintEl.textContent = mb + " MB selected";
             } else {
-                labelEl.textContent = "Choose Resume File";
-                hintEl.textContent = "PDF, DOC, DOCX up to 10MB";
+                labelEl.textContent = "Choose Resume File *";
+                hintEl.textContent = "PDF, DOC, DOCX up to 10MB (Required)";
             }
         });
     }
