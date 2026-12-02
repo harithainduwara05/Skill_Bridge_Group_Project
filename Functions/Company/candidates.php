@@ -380,19 +380,28 @@ include '../../Includes/actor_layout/actor_header.php';
 
                 <section class="resume-card" id="resumePreview">
                     <div class="resume-header">
-                        <div class="resume-heading"><strong>Candidate CV Preview</strong><span class="resume-profile-note">Profile-generated CV</span></div>
+                        <div class="resume-heading"><p class="candidate-eyebrow">Generated from profile</p><strong>Profile-generated CV</strong></div>
                         <button type="button" class="candidate-btn candidate-btn-outline resume-download-btn" id="downloadCvBtn">
-                            <span class="material-symbols-outlined" aria-hidden="true">download</span>Download profile-generated CV
+                            <span class="material-symbols-outlined" aria-hidden="true">download</span>Download
                         </button>
                     </div>
                     <div class="resume-preview"><div class="resume-paper">
                         <h2><?= htmlspecialchars($candidateName) ?></h2>
-                        <p class="resume-contact"><?= htmlspecialchars($candidate['Email']) ?></p>
-                        <div class="resume-divider"></div>
-                        <div class="resume-section"><h4>EDUCATION</h4><strong><?= htmlspecialchars($candidate['University'] ?? 'University not provided') ?></strong><p><?= htmlspecialchars($degree ?: 'Degree not provided') ?><?= $academicYear !== '' ? ' · ' . htmlspecialchars($academicYear) : '' ?></p></div>
+                        <p class="resume-contact"><?= htmlspecialchars($candidate['Email']) ?><?= $university !== '' ? ' · ' . htmlspecialchars($university) : '' ?></p>
+                        <?php
+                            $resumeProfileLinks = [];
+                            foreach (['github' => 'GitHub', 'linkedin' => 'LinkedIn', 'website' => 'Website'] as $field => $label) {
+                                $externalUrl = companyCandidateExternalUrl($candidate[$field] ?? '');
+                                if ($externalUrl !== '') $resumeProfileLinks[] = $label . ': ' . $externalUrl;
+                            }
+                        ?>
+                        <?php if ($resumeProfileLinks): ?><p class="resume-contact"><?= htmlspecialchars(implode(' · ', $resumeProfileLinks)) ?></p><?php endif; ?>
+                        <?php if ($university !== '' || $degree !== '' || $academicYear !== '' || !empty($candidate['bio']) || $skills || $projects || $certificates): ?><div class="resume-divider"></div><?php endif; ?>
+                        <?php if ($university !== '' || $degree !== '' || $academicYear !== ''): ?><div class="resume-section"><h4>EDUCATION</h4><?php if ($university !== ''): ?><strong><?= htmlspecialchars($university) ?></strong><?php endif; ?><?php if ($degree !== '' || $academicYear !== ''): ?><p><?= htmlspecialchars($degree) ?><?= $degree !== '' && $academicYear !== '' ? ' · ' : '' ?><?= htmlspecialchars($academicYear) ?></p><?php endif; ?></div><?php endif; ?>
                         <?php if (!empty($candidate['bio'])): ?><div class="resume-section"><h4>PROFILE</h4><p><?= nl2br(htmlspecialchars($candidate['bio'])) ?></p></div><?php endif; ?>
-                        <div class="resume-section"><h4>SKILLS</h4><p><?= htmlspecialchars(implode(', ', array_column($skills, 'skill_name')) ?: 'No skills listed') ?></p></div>
+                        <?php if ($skills): ?><div class="resume-section"><h4>SKILLS</h4><p><?= htmlspecialchars(implode(', ', array_column($skills, 'skill_name'))) ?></p></div><?php endif; ?>
                         <?php if ($projects): ?><div class="resume-section"><h4>PROJECTS</h4><?php foreach ($projects as $project): ?><strong><?= htmlspecialchars($project['title']) ?></strong><?php if (!empty($project['description'])): ?><p><?= htmlspecialchars($project['description']) ?></p><?php endif; ?><?php endforeach; ?></div><?php endif; ?>
+                        <?php if ($certificates): ?><div class="resume-section"><h4>CERTIFICATES</h4><?php foreach ($certificates as $certificate): ?><strong><?= htmlspecialchars($certificate['certificate_name'] ?? 'Certificate') ?></strong><?php if (!empty($certificate['issuer'])): ?><p><?= htmlspecialchars($certificate['issuer']) ?></p><?php endif; ?><?php endforeach; ?></div><?php endif; ?>
                     </div></div>
                 </section>
 
