@@ -63,15 +63,17 @@ document.addEventListener("DOMContentLoaded", function () {
     const exportButton = document.getElementById("exportCsvBtn");
     if (exportButton) {
         exportButton.addEventListener("click", function () {
-            const lines = [["Student", "Internship", "University", "Skills", "Applied Date", "Status"]];
+            const lines = [["Student", "Internship", "University", "Skills", "Applied Date", "Application Deadline", "Status"]];
             matchingRows.forEach(function (row) {
                 const cells = row.querySelectorAll("td");
+                const deadline = row.dataset.deadline || "Not specified";
                 lines.push([
                     cells[0].querySelector("strong")?.textContent.trim() || "",
                     row.dataset.internship || "",
                     cells[1].textContent.trim(),
-                    cells[2].textContent.trim().replace(/\s+/g, " "),
+                    row.dataset.skills || "",
                     cells[3].textContent.trim(),
+                    row.dataset.deadlineExpired === "1" ? deadline + " (Expired)" : deadline,
                     row.dataset.status || ""
                 ]);
             });

@@ -131,6 +131,12 @@ $applications = [];
 
 $companyTableCheck = $conn->query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internships' AND COLUMN_NAME = 'company_email' LIMIT 1");
 $hasNormalizedCompanySchema = $companyTableCheck && $companyTableCheck->num_rows > 0;
+$internshipDeadlineColumns = [];
+$internshipDeadlineColumnResult = $conn->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internships' AND COLUMN_NAME IN ('deadline_date', 'deadline')");
+if ($internshipDeadlineColumnResult) while ($columnRow = $internshipDeadlineColumnResult->fetch_assoc()) $internshipDeadlineColumns[$columnRow['COLUMN_NAME']] = true;
+$internshipDeadlineSelect = isset($internshipDeadlineColumns['deadline_date'])
+    ? 'i.deadline_date'
+    : (isset($internshipDeadlineColumns['deadline']) ? 'i.deadline' : 'NULL');
 $applicationColumns = [];
 $applicationColumnResult = $conn->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internship_applications'");
 if ($applicationColumnResult) while ($columnRow = $applicationColumnResult->fetch_assoc()) $applicationColumns[$columnRow['COLUMN_NAME']] = true;
@@ -152,7 +158,7 @@ if ($hasNormalizedCompanySchema) {
                    " . $interviewSelect('interview_type') . " AS interview_type, " . $interviewSelect('interview_link') . " AS interview_link,
                    " . $interviewSelect('interview_notes') . " AS interview_notes,
                    " . $applicationSelect('disqualification_reason') . " AS disqualification_reason,
-                   s.Name AS student_name, s.University, i.title AS internship_title,
+                   s.Name AS student_name, s.University, i.title AS internship_title, {$internshipDeadlineSelect} AS internship_deadline,
                    (SELECT GROUP_CONCAT(DISTINCT sk.skill_name ORDER BY sk.skill_name SEPARATOR ', ') FROM skills sk WHERE sk.Email = ia.Email) AS skills
             FROM internship_applications ia
             INNER JOIN internships i ON i.id = ia.internship_id
@@ -169,7 +175,7 @@ if ($hasNormalizedCompanySchema) {
                    " . $applicationSelect('interview_date') . " AS interview_date, " . $applicationSelect('interview_time') . " AS interview_time,
                    " . $applicationSelect('interview_type') . " AS interview_type, " . $applicationSelect('interview_link') . " AS interview_link,
                    " . $applicationSelect('interview_notes') . " AS interview_notes, " . $applicationSelect('disqualification_reason') . " AS disqualification_reason,
-                   s.Name AS student_name, s.University, i.title AS internship_title,
+                   s.Name AS student_name, s.University, i.title AS internship_title, {$internshipDeadlineSelect} AS internship_deadline,
                    (SELECT GROUP_CONCAT(DISTINCT sk.skill_name ORDER BY sk.skill_name SEPARATOR ', ') FROM skills sk WHERE sk.Email = ia.Email) AS skills
             FROM internship_applications ia
             INNER JOIN internships i ON i.id = ia.internship_id
@@ -338,23 +344,28 @@ include '../../Includes/actor_layout/actor_header.php';
         <div class="applications-table-wrapper">
             <table id="applicationsTable">
                 <thead>
-                    <tr><th>STUDENT NAME</th><th>UNIVERSITY</th><th>SKILLS</th><th>APPLIED DATE</th><th>STATUS</th><th>ACTIONS</th></tr>
+                    <tr><th>STUDENT NAME</th><th>UNIVERSITY</th><th>INTERNSHIP TITLE</th><th>APPLIED DATE</th><th>APPLICATION DEADLINE</th><th>STATUS</th><th>ACTIONS</th></tr>
                 </thead>
                 <tbody>
                     <?php if (!$applications): ?>
-                        <tr><td colspan="6" class="applications-empty">No applications found.</td></tr>
+                        <tr><td colspan="7" class="applications-empty">No applications found.</td></tr>
                     <?php endif; ?>
-                    <tr id="noMatchRow" hidden><td colspan="6" class="applications-empty">No applications match your filters.</td></tr>
+                    <tr id="noMatchRow" hidden><td colspan="7" class="applications-empty">No applications match your filters.</td></tr>
                     <?php foreach ($applications as $application): ?>
                         <?php
                             $name = trim($application['student_name'] ?? 'Student');
+                            $universityName = trim((string) ($application['University'] ?? ''));
+                            $universityName = preg_replace('/\s+/u', ' ', $universityName) ?? '';
                             $nameParts = preg_split('/\s+/', $name, -1, PREG_SPLIT_NO_EMPTY);
                             $initials = strtoupper(substr($nameParts[0] ?? 'S', 0, 1) . substr($nameParts[count($nameParts) - 1] ?? '', 0, 1));
                             $status = $application['display_status'];
                             $date = !empty($application['applied_date']) ? date('M j, Y', strtotime($application['applied_date'])) : '—';
-                            $skills = array_slice(array_filter(array_map('trim', explode(',', $application['skills']))), 0, 3);
                             $appId = (int) $application['application_id'];
                             $internshipTitle = trim($application['internship_title'] ?? '');
+                            $deadlineValue = trim((string) ($application['internship_deadline'] ?? ''));
+                            $deadlineTimestamp = !in_array($deadlineValue, ['', '0000-00-00', '0000-00-00 00:00:00'], true) ? strtotime($deadlineValue) : false;
+                            $deadlineLabel = $deadlineTimestamp !== false ? date('M j, Y', $deadlineTimestamp) : 'Not specified';
+                            $deadlineExpired = $deadlineTimestamp !== false && $deadlineTimestamp < strtotime('today');
                             $interviewDate = trim($application['interview_date'] ?? '');
                             $interviewTime = trim($application['interview_time'] ?? '');
                             $interviewType = trim($application['interview_type'] ?? '');
@@ -366,9 +377,12 @@ include '../../Includes/actor_layout/actor_header.php';
                             data-id="<?= $appId ?>"
                             data-candidate="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>"
                             data-internship="<?= htmlspecialchars($internshipTitle, ENT_QUOTES, 'UTF-8') ?>"
+                            data-skills="<?= htmlspecialchars((string) ($application['skills'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                            data-deadline="<?= htmlspecialchars($deadlineLabel, ENT_QUOTES, 'UTF-8') ?>"
+                            data-deadline-expired="<?= $deadlineExpired ? '1' : '0' ?>"
                             data-status="<?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>"
                             data-search="<?= htmlspecialchars(mb_strtolower($name . ' ' . ($application['email'] ?? '') . ' ' . ($application['skills'] ?? '') . ' ' . $internshipTitle, 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>"
-                            data-university="<?= htmlspecialchars(preg_replace('/\s+/u', ' ', trim((string) ($application['University'] ?? ''))), ENT_QUOTES, 'UTF-8') ?>"
+                            data-university="<?= htmlspecialchars($universityName, ENT_QUOTES, 'UTF-8') ?>"
                             data-interview-date="<?= htmlspecialchars($interviewDate, ENT_QUOTES, 'UTF-8') ?>"
                             data-interview-time="<?= htmlspecialchars($interviewTime, ENT_QUOTES, 'UTF-8') ?>"
                             data-interview-type="<?= htmlspecialchars($interviewType, ENT_QUOTES, 'UTF-8') ?>"
@@ -376,12 +390,13 @@ include '../../Includes/actor_layout/actor_header.php';
                             data-interview-notes="<?= htmlspecialchars($interviewNotes, ENT_QUOTES, 'UTF-8') ?>"
                             data-disqualification-reason="<?= htmlspecialchars($disqualifyReason, ENT_QUOTES, 'UTF-8') ?>">
                             <td><div class="student-cell"><div class="student-avatar avatar-blue"><?= htmlspecialchars($initials) ?></div><div><strong><?= htmlspecialchars($name) ?></strong><span><?= htmlspecialchars($application['email']) ?></span></div></div></td>
-                            <td><?= htmlspecialchars($application['University'] ?? '—') ?></td>
-                            <td><div class="skills-list">
-                                <?php foreach ($skills as $skill): ?><span><?= htmlspecialchars($skill) ?></span><?php endforeach; ?>
-                                <?php if (!$skills): ?><span>—</span><?php endif; ?>
-                            </div></td>
-                            <td><?= htmlspecialchars($date) ?></td>
+                            <td class="university-cell"><?= htmlspecialchars($universityName !== '' ? $universityName : '—') ?></td>
+                            <td class="internship-title-cell"><?= htmlspecialchars($internshipTitle !== '' ? $internshipTitle : '—') ?></td>
+                            <td class="applied-date"><?= htmlspecialchars($date) ?></td>
+                            <td class="application-deadline<?= $deadlineExpired ? ' is-expired' : '' ?>">
+                                <span><?= htmlspecialchars($deadlineLabel) ?></span>
+                                <?php if ($deadlineExpired): ?><span class="deadline-expired-badge">Expired</span><?php endif; ?>
+                            </td>
                             <td>
                                 <div class="status-cell-container">
                                     <span class="status <?= htmlspecialchars(strtolower(preg_replace('/[^a-z0-9]+/i', '-', $status)), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($status) ?></span>
