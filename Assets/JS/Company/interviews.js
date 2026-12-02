@@ -262,6 +262,7 @@ document.addEventListener("DOMContentLoaded", function () {
             rescheduleButton.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">edit_calendar</span>';
             rescheduleButton.addEventListener("click", function () { openRescheduleModal(row); });
             actions.appendChild(rescheduleButton);
+
         } else if (isTerminal) {
             const editButton = document.createElement("button");
             editButton.type = "button";

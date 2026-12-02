@@ -50,7 +50,7 @@ function validateApplicationDecision($decision, array $details, array $types, ar
         $link = $details['interview_link'];
         if (mb_strlen($link) > 255) return 'The meeting link / location is too long (maximum 255 characters).';
         if ($details['interview_type'] === $types[0]) {
-            if ($link !== '' && preg_match('/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/', $link) !== 1) {
+            if ($link === '' || preg_match('/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/', $link) !== 1) {
                 return 'Please enter a valid meeting link, e.g. https://meet.google.com/abc-defg-hij.';
             }
         } elseif (mb_strlen($link) < 3 || preg_match('/\p{L}/u', $link) !== 1) {
@@ -535,9 +535,9 @@ include '../../Includes/actor_layout/actor_header.php';
 
                         <div class="form-row-2">
                             <div class="form-group-custom">
-                                <label for="modalInterviewLink" id="modalInterviewLinkLabel">Meeting Link (Optional)</label>
+                                <label for="modalInterviewLink" id="modalInterviewLinkLabel">Meeting Link (Required)</label>
                                 <input type="text" id="modalInterviewLink" name="interview_link" placeholder="e.g. meet.google.com/xyz">
-                                <small id="modalInterviewLinkHint">Meeting link will be shared later</small>
+                                <small id="modalInterviewLinkHint">Enter a valid meeting link for your online interview.</small>
                             </div>
                         </div>
 
