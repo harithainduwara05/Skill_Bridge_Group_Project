@@ -197,7 +197,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (radioInterviewing && radioInterviewing.checked) {
             if (value.length > 255) {
                 message = "The meeting link / location is too long (maximum 255 characters).";
-            } else if (video && value !== "" && !/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/.test(value)) {
+            } else if (video && (value === "" || !/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/.test(value))) {
                 message = "Please enter a valid meeting link, e.g. https://meet.google.com/abc-defg-hij.";
             } else if (!video && (value.length < 3 || !/\p{L}/u.test(value))) {
                 message = "Please enter the interview location, e.g. Room 302, Head Office.";
@@ -210,12 +210,12 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!inputLink || !selectType) return;
         const video = selectType.value.indexOf("Video") === 0;
         const interviewing = !!(radioInterviewing && radioInterviewing.checked);
-        inputLink.required = interviewing && !video;
-        if (inputLinkLabel) inputLinkLabel.textContent = video ? "Meeting Link (Optional)" : "Interview Location (Required)";
+        inputLink.required = interviewing;
+        if (inputLinkLabel) inputLinkLabel.textContent = video ? "Meeting Link (Required)" : "Interview Location (Required)";
         inputLink.placeholder = video ? "e.g. meet.google.com/xyz" : "e.g. Room 302, Head Office";
         if (inputLinkHint) {
-            inputLinkHint.textContent = video && inputLink.value.trim() === "" ? "Meeting link will be shared later" : "";
-            inputLinkHint.hidden = !(video && inputLink.value.trim() === "");
+            inputLinkHint.textContent = video ? "Enter a valid meeting link for your online interview." : "";
+            inputLinkHint.hidden = !video;
         }
         validateInterviewLink();
     }

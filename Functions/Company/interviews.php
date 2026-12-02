@@ -1026,7 +1026,6 @@ include "../../Includes/actor_layout/actor_header.php";
     </section>
 </div>
 
-
 <script src="../../Assets/JS/Company/interviews.js?v=<?php echo time(); ?>"></script>
 
 <?php
