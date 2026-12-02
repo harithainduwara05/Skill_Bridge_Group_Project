@@ -21,6 +21,29 @@ function companyCandidateApplicationStatus(array $candidate)
     return 'Applied';
 }
 
+function companyCandidateResumeFilePath($storedPath)
+{
+    $relativePath = str_replace('\\', '/', trim((string) $storedPath));
+    if ($relativePath === '' || strpos($relativePath, '://') !== false
+        || preg_match('/^(?:[A-Za-z]:|\/)/', $relativePath)
+        || preg_match('~(?:^|/)\.\.(?:/|$)~', $relativePath)
+        || preg_match('/[\x00-\x1F\x7F]/', $relativePath)) {
+        return false;
+    }
+
+    $extension = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
+    if (!in_array($extension, ['pdf', 'doc', 'docx'], true)) return false;
+
+    $projectRoot = realpath(__DIR__ . '/../../');
+    $uploadRoot = realpath(__DIR__ . '/../../Assets/Uploads/internship_resumes');
+    if (!$projectRoot || !$uploadRoot) return false;
+
+    $filePath = realpath($projectRoot . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relativePath));
+    if (!$filePath || !is_file($filePath) || strpos($filePath, $uploadRoot . DIRECTORY_SEPARATOR) !== 0) return false;
+
+    return $filePath;
+}
+
 if ($company && $applicationId > 0) {
     $companyColumnCheck = $conn->query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internships' AND COLUMN_NAME = 'company_email' LIMIT 1");
     $hasNormalizedCompanySchema = $companyColumnCheck && $companyColumnCheck->num_rows > 0;
@@ -60,24 +83,42 @@ if ($company && $applicationId > 0) {
 }
 $candidateEmail = $candidate ? (string) $candidate['Email'] : '';
 if ($candidate) $candidate['display_status'] = companyCandidateApplicationStatus($candidate);
+$candidateResumePath = $candidate ? companyCandidateResumeFilePath($candidate['resume_file'] ?? '') : false;
 
 // Applicant file access is available only after the application ownership query succeeds.
-if ($candidate && isset($_GET['download']) && $_GET['download'] === 'resume') {
-    $storedPath = trim((string) ($candidate['resume_file'] ?? ''));
-    $relativePath = str_replace('\\', '/', $storedPath);
-    $uploadRoot = realpath(__DIR__ . '/../../Assets/Uploads/internship_resumes');
-    $filePath = $uploadRoot && $relativePath !== '' && strpos($relativePath, '://') === false && !preg_match('/^(?:[A-Za-z]:|\/)/', $relativePath)
-        ? realpath(__DIR__ . '/../../' . ltrim($relativePath, '/')) : false;
-    $extension = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
-    if (!$uploadRoot || !$filePath || strpos($filePath, $uploadRoot . DIRECTORY_SEPARATOR) !== 0 || !in_array($extension, ['pdf', 'doc', 'docx'], true)) {
+if (isset($_GET['download']) && $_GET['download'] === 'resume') {
+    if (!$candidate || !$candidateResumePath) {
         http_response_code(404);
         exit('Resume unavailable.');
     }
+
+    $storedPath = trim((string) ($candidate['resume_file'] ?? ''));
+    $relativePath = str_replace('\\', '/', $storedPath);
+    $extension = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
+    $filePath = $candidateResumePath;
     $mime = 'application/octet-stream';
     if (function_exists('finfo_open')) {
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
         if ($finfo) { $mime = finfo_file($finfo, $filePath) ?: $mime; finfo_close($finfo); }
     }
+    $forceDownload = ($_GET['resume_action'] ?? '') === 'download';
+    if ($forceDownload) {
+        $downloadName = preg_replace('/[\x00-\x1F\x7F"]/', '_', basename($relativePath));
+        $fallbackName = preg_replace('/[^A-Za-z0-9._-]/', '_', $downloadName);
+        if ($fallbackName === '') $fallbackName = 'candidate-resume.' . $extension;
+        $downloadMime = [
+            'pdf' => 'application/pdf',
+            'doc' => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ][$extension];
+        header('Content-Type: ' . $downloadMime);
+        header('Content-Disposition: attachment; filename="' . $fallbackName . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store, max-age=0');
+        readfile($filePath);
+        exit;
+    }
+
     $isPdf = $extension === 'pdf' && $mime === 'application/pdf';
     header('Content-Type: ' . ($isPdf ? 'application/pdf' : 'application/octet-stream'));
     header('Content-Disposition: ' . ($isPdf ? 'inline' : 'attachment') . '; filename="candidate-resume.' . $extension . '"');
