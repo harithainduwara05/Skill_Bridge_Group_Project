@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/CompanyRecruitmentCommunications.php';
 
 class CompanyManager
 {
@@ -44,6 +45,98 @@ class CompanyManager
         $stmt->execute();
         $result = $stmt->get_result();
         return $result && $result->num_rows > 0;
+    }
+
+    private function getStudentCommunicationProfile($email)
+    {
+        $profile = ['student_name' => '', 'student_phone' => ''];
+        if ($this->tableExists('student')) {
+            $phoneColumn = $this->phoneColumnForTable('student');
+            $phoneSelect = $phoneColumn !== '' ? '`' . $phoneColumn . '`' : "''";
+            $stmt = $this->conn->prepare("SELECT Name, {$phoneSelect} AS phone FROM student WHERE Email = ? LIMIT 1");
+            if ($stmt) {
+                $stmt->bind_param('s', $email);
+                if ($stmt->execute()) {
+                    $row = $stmt->get_result()->fetch_assoc();
+                    if ($row) {
+                        $profile['student_name'] = trim((string) ($row['Name'] ?? ''));
+                        $profile['student_phone'] = trim((string) ($row['phone'] ?? ''));
+                    }
+                } else {
+                    error_log('Unable to retrieve the student communication profile.');
+                }
+                $stmt->close();
+            } else {
+                error_log('Unable to prepare the student communication profile lookup.');
+            }
+        }
+
+        if ($profile['student_phone'] === '') {
+            $profile['student_phone'] = $this->phoneFromTable('user', $email);
+        }
+        return $profile;
+    }
+
+    private function phoneColumnForTable($tableName)
+    {
+        if (!in_array($tableName, ['student', 'user'], true)) return '';
+        $columns = "'phone_number','phone','mobile_number','mobile','contact_number','contactNumber'";
+        $stmt = $this->conn->prepare(
+            "SELECT COLUMN_NAME FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
+               AND COLUMN_NAME IN ({$columns})"
+        );
+        if (!$stmt) {
+            error_log('Unable to inspect student phone fields.');
+            return '';
+        }
+        $stmt->bind_param('s', $tableName);
+        if (!$stmt->execute()) {
+            $stmt->close();
+            error_log('Unable to inspect student phone fields.');
+            return '';
+        }
+        $available = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        foreach (['phone_number', 'phone', 'mobile_number', 'mobile', 'contact_number', 'contactNumber'] as $candidate) {
+            foreach ($available as $column) {
+                if ($column['COLUMN_NAME'] === $candidate) return $candidate;
+            }
+        }
+        return '';
+    }
+
+    private function phoneFromTable($tableName, $email)
+    {
+        if (!$this->tableExists($tableName)) return '';
+        $phoneColumn = $this->phoneColumnForTable($tableName);
+        if ($phoneColumn === '') return '';
+        $stmt = $this->conn->prepare("SELECT `{$phoneColumn}` AS phone FROM `{$tableName}` WHERE Email = ? LIMIT 1");
+        if (!$stmt) return '';
+        $stmt->bind_param('s', $email);
+        if (!$stmt->execute()) {
+            $stmt->close();
+            error_log('Unable to retrieve the student phone number.');
+            return '';
+        }
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        return trim((string) ($row['phone'] ?? ''));
+    }
+
+    private function sendRecruitmentCommunication($event, array $context)
+    {
+        try {
+            $studentEmail = trim((string) ($context['student_email'] ?? ''));
+            $profile = $this->getStudentCommunicationProfile($studentEmail);
+            if (trim((string) ($context['student_name'] ?? '')) === '') {
+                $context['student_name'] = $profile['student_name'];
+            }
+            $context['student_phone'] = $profile['student_phone'];
+            (new CompanyRecruitmentCommunications())->send($event, $context);
+        } catch (Throwable $exception) {
+            error_log('Recruitment communication dispatch failed: ' . $exception->getMessage());
+        }
     }
 
     private function internshipUsesNormalizedSchema()
@@ -463,7 +556,7 @@ class CompanyManager
             if (!in_array($interviewType, ['Video Interview (Google Meet / Zoom)', 'In-Person Interview'], true)) return false;
             if (strlen($interviewLink) > 255 || strlen($interviewNotes) > 1000) return false;
             if ($interviewType === 'Video Interview (Google Meet / Zoom)') {
-                if ($interviewLink !== '' && !preg_match('/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/', $interviewLink)) return false;
+                if ($interviewLink === '' || !preg_match('/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/', $interviewLink)) return false;
             } elseif (strlen($interviewLink) < 3 || !preg_match('/\p{L}/u', $interviewLink)) {
                 return false;
             }
@@ -491,19 +584,35 @@ class CompanyManager
             $hireSelect = $hasHireDate ? 'iv.hire_start_date' : "''";
             $legacyDateSelect = !$hasInterviewTable && $hasLegacyInterviewDate ? 'ia.interview_date' : "''";
             $legacyTimeSelect = !$hasInterviewTable && $hasLegacyInterviewTime ? 'ia.interview_time' : "''";
+            $existingInterviewDateSelect = $hasInterviewTable ? 'iv.interview_date' : "''";
+            $existingInterviewTimeSelect = $hasInterviewTable ? 'iv.interview_time' : "''";
+            $existingInterviewTypeSelect = $hasInterviewTable ? 'iv.interview_type' : "''";
+            $existingInterviewLinkSelect = $hasInterviewTable ? 'iv.interview_link' : "''";
             $ownerWhere = $normalized && $companyEmail !== '' ? 'TRIM(i.company_email) = TRIM(?)' : ($normalized ? "TRIM(COALESCE(c.Name, '')) = TRIM(?)" : 'TRIM(i.company) = TRIM(?)');
-            $companyJoin = $normalized ? ' LEFT JOIN company c ON c.Email = i.company_email ' : '';
+            $companyJoin = $normalized
+                ? ' LEFT JOIN company c ON c.Email = i.company_email '
+                : ' LEFT JOIN company c ON TRIM(c.Name) = TRIM(i.company) ';
             $interviewIdSelect = $hasInterviewTable ? 'iv.interview_id' : 'NULL';
             $disqualificationSelect = $hasDisqualificationReason ? 'ia.disqualification_reason' : 'NULL';
+            $companyNameSelect = $normalized ? 'COALESCE(c.Name, i.company_email, ?)' : 'COALESCE(i.company, ?)';
             $sql = "SELECT ia.application_id, ia.Email, ia.status, {$disqualificationSelect} AS disqualification_reason, i.title AS internship_title,
+                           s.Name AS student_name,
+                           {$companyNameSelect} AS company_name,
+                           COALESCE(c.contactNumber, '') AS company_contact_number,
                            {$hireSelect} AS hire_start_date, {$interviewIdSelect} AS interview_id, {$legacyDateSelect} AS legacy_interview_date,
-                           {$legacyTimeSelect} AS legacy_interview_time
+                           {$legacyTimeSelect} AS legacy_interview_time,
+                           {$existingInterviewDateSelect} AS existing_interview_date,
+                           {$existingInterviewTimeSelect} AS existing_interview_time,
+                           {$existingInterviewTypeSelect} AS existing_interview_type,
+                           {$existingInterviewLinkSelect} AS existing_interview_link
                     FROM internship_applications ia INNER JOIN internships i ON i.id = ia.internship_id
                     {$companyJoin}{$interviewJoin}
+                    INNER JOIN student s ON s.Email = ia.Email
                     WHERE ia.application_id = ? AND {$ownerWhere} LIMIT 1 FOR UPDATE";
             $currentStmt = $this->conn->prepare($sql);
             if (!$currentStmt) throw new RuntimeException('Could not verify application ownership.');
-            $currentStmt->bind_param('is', $applicationId, $ownerValue);
+            $fallbackCompanyName = trim((string) $companyName);
+            $currentStmt->bind_param('sis', $fallbackCompanyName, $applicationId, $ownerValue);
             if (!$currentStmt->execute()) throw new RuntimeException('Could not load application status.');
             $current = $currentStmt->get_result()->fetch_assoc();
             $currentStmt->close();
@@ -558,9 +667,51 @@ class CompanyManager
                     $stmt->close();
                 }
                 $studentEmail = $current['Email'];
-                $title = function_exists('mb_substr') ? mb_substr('Interview Scheduled: ' . $current['internship_title'], 0, 100, 'UTF-8') : substr('Interview Scheduled: ' . $current['internship_title'], 0, 100);
-                $meetingDetails = $interviewLink !== '' ? $interviewType . ': ' . $interviewLink : 'Meeting link will be shared later.';
-                $message = 'Your application for ' . $current['internship_title'] . ' at ' . $companyName . ' has been accepted for an interview. Interview date: ' . $interviewDate . ' at ' . $interviewTime . '. ' . $meetingDetails;
+                $isReversal = in_array($rawStatus, ['disqualified', 'rejected'], true);
+                $previousSchedule = [
+                    'interview_date' => $current['existing_interview_date'] ?? '',
+                    'interview_time' => $current['existing_interview_time'] ?? '',
+                    'interview_type' => $current['existing_interview_type'] ?? '',
+                    'interview_link' => $current['existing_interview_link'] ?? '',
+                ];
+                $scheduleChanged = $hasInterview && (
+                    trim((string) $previousSchedule['interview_date']) !== $interviewDate
+                    || trim((string) $previousSchedule['interview_time']) !== $interviewTime
+                    || trim((string) $previousSchedule['interview_type']) !== $interviewType
+                    || trim((string) $previousSchedule['interview_link']) !== $interviewLink
+                );
+                $communicationEvent = $isReversal
+                    ? 'decision_reversal'
+                    : ($hasInterview ? ($scheduleChanged ? 'interview_rescheduled' : null) : 'interview_scheduled');
+                $locationLabel = $interviewType === 'Video Interview (Google Meet / Zoom)' ? 'Meeting link' : 'Location';
+                $locationDetails = $interviewLink !== '' ? $locationLabel . ': ' . $interviewLink : 'Meeting link will be shared later.';
+                if ($isReversal) {
+                    $title = 'Application Update: ' . $current['internship_title'];
+                    $message = 'Dear ' . $current['student_name'] . ', a previous decision for your application to ' . $current['internship_title'] . ' has been corrected. Your application is back under review and an interview has been scheduled for ' . $interviewDate . ' at ' . $interviewTime . '. Method: ' . $interviewType . '. ' . $locationDetails;
+                } elseif ($scheduleChanged) {
+                    $title = 'Interview Rescheduled: ' . $current['internship_title'];
+                    $message = 'Dear ' . $current['student_name'] . ', your interview for ' . $current['internship_title'] . ' has been rescheduled to ' . $interviewDate . ' at ' . $interviewTime . '. Method: ' . $interviewType . '. ' . $locationDetails;
+                } else {
+                    $title = 'Interview Scheduled: ' . $current['internship_title'];
+                    $message = 'Dear ' . $current['student_name'] . ', your application for ' . $current['internship_title'] . ' at ' . $current['company_name'] . ' has been accepted for an interview. Interview date: ' . $interviewDate . ' at ' . $interviewTime . '. Method: ' . $interviewType . '. ' . $locationDetails;
+                }
+                $communicationContext = [
+                    'student_email' => $studentEmail,
+                    'company_name' => $current['company_name'],
+                    'company_contact_number' => $current['company_contact_number'] ?? '',
+                    'internship_title' => $current['internship_title'],
+                    'interview_date' => $interviewDate,
+                    'interview_time' => $interviewTime,
+                    'interview_type' => $interviewType,
+                    'interview_link' => $interviewLink,
+                ];
+                if ($isReversal) {
+                    $communicationContext['previous_decision'] = 'Disqualified';
+                    $communicationContext['current_decision'] = 'Interview scheduled';
+                    if ($scheduleChanged) $communicationContext['previous_schedule'] = $previousSchedule;
+                } elseif ($scheduleChanged) {
+                    $communicationContext['previous_schedule'] = $previousSchedule;
+                }
             } else {
                 $reason = $reasonType . ($reasonNotes !== '' ? ' - ' . $reasonNotes : '');
                 $decisionSql = $hasDisqualificationReason
@@ -573,16 +724,27 @@ class CompanyManager
                 if (!$stmt->execute() || $stmt->affected_rows !== 1) throw new RuntimeException('Could not update application decision.');
                 $stmt->close();
                 $studentEmail = $current['Email'];
-                $title = function_exists('mb_substr') ? mb_substr('Application Update: ' . $current['internship_title'], 0, 100, 'UTF-8') : substr('Application Update: ' . $current['internship_title'], 0, 100);
-                $message = 'Your application for ' . $current['internship_title'] . ' was not selected at this time.';
+                $communicationEvent = 'disqualified';
+                $title = 'Application Update: ' . $current['internship_title'];
+                $message = 'Your application for ' . $current['internship_title'] . ' at ' . $current['company_name'] . ' was not selected at this time.';
+                $communicationContext = [
+                    'student_email' => $studentEmail,
+                    'company_name' => $current['company_name'],
+                    'internship_title' => $current['internship_title'],
+                ];
             }
 
-            $notify = $this->conn->prepare("INSERT INTO notifications (Email, title, message, type, status, created_at) VALUES (?, ?, ?, 'application', 'Unread', NOW())");
-            if (!$notify) throw new RuntimeException('Could not prepare student notification.');
-            $notify->bind_param('sss', $studentEmail, $title, $message);
-            if (!$notify->execute()) throw new RuntimeException('Could not save student notification.');
-            $notify->close();
+            if ($communicationEvent !== null) {
+                $notify = $this->conn->prepare("INSERT INTO notifications (Email, title, message, type, status, created_at) VALUES (?, ?, ?, 'application', 'Unread', NOW())");
+                if (!$notify) throw new RuntimeException('Could not prepare student notification.');
+                $notify->bind_param('sss', $studentEmail, $title, $message);
+                if (!$notify->execute()) throw new RuntimeException('Could not save student notification.');
+                $notify->close();
+            }
             $this->conn->commit();
+            if ($communicationEvent !== null) {
+                $this->sendRecruitmentCommunication($communicationEvent, $communicationContext);
+            }
             return true;
         } catch (Throwable $exception) {
             $this->conn->rollback();
@@ -604,11 +766,12 @@ class CompanyManager
         $interviewJoin = $hasInterviewTable ? ' LEFT JOIN internship_interviews iv ON iv.application_id = ia.application_id ' : '';
         $interviewId = $hasInterviewTable ? 'iv.interview_id' : 'NULL';
         $hireDate = $hasInterviewTable && $this->columnExists('internship_interviews', 'hire_start_date') ? 'iv.hire_start_date' : "''";
+        $companyNameSelect = $normalized ? 'COALESCE(c.Name, i.company_email)' : 'i.company';
         $legacyDate = !$hasInterviewTable && $this->columnExists('internship_applications', 'interview_date') ? 'ia.interview_date' : "''";
         $legacyTime = !$hasInterviewTable && $this->columnExists('internship_applications', 'interview_time') ? 'ia.interview_time' : "''";
         try {
             $this->conn->begin_transaction();
-            $sql = "SELECT ia.Email, ia.status, i.title AS internship_title, {$interviewId} AS interview_id,
+            $sql = "SELECT ia.Email, ia.status, i.title AS internship_title, {$companyNameSelect} AS company_name, {$interviewId} AS interview_id,
                            {$hireDate} AS hire_start_date, {$legacyDate} AS legacy_interview_date, {$legacyTime} AS legacy_interview_time
                     FROM internship_applications ia INNER JOIN internships i ON i.id = ia.internship_id
                     {$companyJoin}{$interviewJoin}
@@ -629,8 +792,8 @@ class CompanyManager
             $update->bind_param('i', $applicationId);
             if (!$update->execute() || $update->affected_rows !== 1) throw new RuntimeException('Could not reset the application.');
             $update->close();
-            $title = function_exists('mb_substr') ? mb_substr('Application Update: ' . $current['internship_title'], 0, 100, 'UTF-8') : substr('Application Update: ' . $current['internship_title'], 0, 100);
-            $message = 'Your application for ' . $current['internship_title'] . ' is back under review.';
+            $title = 'Application Decision Corrected: ' . $current['internship_title'];
+            $message = 'A previous decision for your application to ' . $current['internship_title'] . ' has been corrected. Your application is back under review.';
             $studentEmail = (string) $current['Email'];
             $notify = $this->conn->prepare("INSERT INTO notifications (Email, title, message, type, status, created_at) VALUES (?, ?, ?, 'application', 'Unread', NOW())");
             if (!$notify) throw new RuntimeException('Could not prepare the student notification.');
@@ -638,6 +801,13 @@ class CompanyManager
             if (!$notify->execute()) throw new RuntimeException('Could not save the student notification.');
             $notify->close();
             $this->conn->commit();
+            $this->sendRecruitmentCommunication('decision_reversal', [
+                'student_email' => $studentEmail,
+                'company_name' => $current['company_name'],
+                'internship_title' => $current['internship_title'],
+                'previous_decision' => 'Disqualified',
+                'current_decision' => 'Applied',
+            ]);
             return true;
         } catch (Throwable $exception) {
             $this->conn->rollback();
@@ -776,9 +946,12 @@ class CompanyManager
         $sql = "SELECT iv.interview_id, iv.application_id, iv.interview_date, iv.interview_time,
                        iv.interview_type, iv.interview_link, iv.interview_notes,
                        iv.hire_start_date, ia.status AS application_status, ia.Email AS student_email,
-                       i.title AS internship_title, COALESCE(c.Name, i.company_email) AS company_name
+                       s.Name AS student_name,
+                       i.title AS internship_title, COALESCE(c.Name, i.company_email) AS company_name,
+                       COALESCE(c.contactNumber, '') AS company_contact_number
                 FROM internship_interviews iv
                 INNER JOIN internship_applications ia ON ia.application_id = iv.application_id
+                INNER JOIN student s ON s.Email = ia.Email
                 INNER JOIN internships i ON i.id = ia.internship_id
                 LEFT JOIN company c ON c.Email = i.company_email
                 WHERE iv.interview_id = ? AND i.company_email = ?
@@ -831,6 +1004,21 @@ class CompanyManager
                 throw new RuntimeException('Interview is not active for this company.');
             }
 
+            $scheduleFields = ['interview_date', 'interview_time', 'interview_type', 'interview_link'];
+            $scheduleChanged = false;
+            foreach ($scheduleFields as $field) {
+                if (trim((string) ($record[$field] ?? '')) !== trim((string) $details[$field])) {
+                    $scheduleChanged = true;
+                    break;
+                }
+            }
+            $previousSchedule = [
+                'interview_date' => $record['interview_date'] ?? '',
+                'interview_time' => $record['interview_time'] ?? '',
+                'interview_type' => $record['interview_type'] ?? '',
+                'interview_link' => $record['interview_link'] ?? '',
+            ];
+
             $sql = "UPDATE internship_interviews
                     SET interview_date = ?, interview_time = ?, interview_type = ?,
                         interview_link = ?, interview_notes = ?, updated_at = NOW()
@@ -841,9 +1029,25 @@ class CompanyManager
             if (!$stmt->execute()) throw new RuntimeException('Could not reschedule interview.');
             $stmt->close();
 
-            $message = 'Your interview for ' . $record['internship_title'] . ' has been rescheduled to ' . $details['interview_date'] . ' at ' . $details['interview_time'] . '. ' . $details['interview_type'] . ': ' . $details['interview_link'];
-            $this->createInterviewNotification($record['student_email'], 'Interview Rescheduled: ' . $record['internship_title'], $message);
+            if ($scheduleChanged) {
+                $locationLabel = $details['interview_type'] === 'Video Interview (Google Meet / Zoom)' ? 'Meeting link' : 'Location';
+                $message = 'Dear ' . $record['student_name'] . ', your interview for ' . $record['internship_title'] . ' has been rescheduled to ' . $details['interview_date'] . ' at ' . $details['interview_time'] . '. Method: ' . $details['interview_type'] . '. ' . $locationLabel . ': ' . $details['interview_link'];
+                $this->createInterviewNotification($record['student_email'], 'Interview Rescheduled: ' . $record['internship_title'], $message);
+            }
             $this->conn->commit();
+            if ($scheduleChanged) {
+                $this->sendRecruitmentCommunication('interview_rescheduled', [
+                    'student_email' => $record['student_email'],
+                    'company_name' => $record['company_name'],
+                    'company_contact_number' => $record['company_contact_number'] ?? '',
+                    'internship_title' => $record['internship_title'],
+                    'interview_date' => $details['interview_date'],
+                    'interview_time' => $details['interview_time'],
+                    'interview_type' => $details['interview_type'],
+                    'interview_link' => $details['interview_link'],
+                    'previous_schedule' => $previousSchedule,
+                ]);
+            }
             return true;
         } catch (Throwable $exception) {
             $this->conn->rollback();
@@ -880,6 +1084,24 @@ class CompanyManager
                 throw new RuntimeException('Interview is not available for editing by this company.');
             }
 
+            $previousDecision = null;
+            if (!empty($record['hire_start_date']) || in_array($currentStatus, ['hired', 'selected'], true)) {
+                $previousDecision = 'Hired';
+            } elseif (in_array($currentStatus, ['disqualified', 'rejected'], true)) {
+                $previousDecision = 'Disqualified';
+            }
+            $communicationEvent = $previousDecision === $decision
+                ? null
+                : ($previousDecision !== null ? 'decision_reversal' : strtolower($decision));
+            $communicationContext = [
+                'student_email' => $record['student_email'],
+                'company_name' => $record['company_name'],
+                'company_contact_number' => $record['company_contact_number'] ?? '',
+                'internship_title' => $record['internship_title'],
+                'previous_decision' => $previousDecision,
+                'current_decision' => $decision,
+            ];
+
             $applicationId = (int) $record['application_id'];
             if ($decision === 'Hired') {
                 if (empty($details['hire_start_date'])) throw new RuntimeException('A proposed start date is required.');
@@ -895,10 +1117,17 @@ class CompanyManager
                 if (!$interviewStmt->execute()) throw new RuntimeException('Interview offer could not be saved.');
                 $interviewStmt->close();
 
-                $message = 'Congratulations! You have been selected for ' . $record['internship_title'] . '. Proposed start date: ' . $details['hire_start_date'] . '.';
-                if (!empty($details['hire_stipend'])) $message .= ' Stipend: ' . $details['hire_stipend'] . '.';
-                if (!empty($details['hire_note'])) $message .= ' ' . $details['hire_note'];
-                $this->createInterviewNotification($record['student_email'], 'Offer: ' . $record['internship_title'], $message);
+                $communicationContext['hire_start_date'] = $details['hire_start_date'];
+                $communicationContext['hire_stipend'] = $details['hire_stipend'];
+                if ($communicationEvent !== null) {
+                    $title = $communicationEvent === 'decision_reversal'
+                        ? 'Application Decision Corrected: ' . $record['internship_title']
+                        : 'Offer: ' . $record['internship_title'];
+                    $message = $communicationEvent === 'decision_reversal'
+                        ? 'A previous decision for your application to ' . $record['internship_title'] . ' has been corrected. You have been selected. Proposed start date: ' . $details['hire_start_date'] . '.'
+                        : 'Congratulations! You have been selected for ' . $record['internship_title'] . '. Proposed start date: ' . $details['hire_start_date'] . '.';
+                    $this->createInterviewNotification($record['student_email'], $title, $message);
+                }
             } else {
                 if (empty($details['disqualification_category']) || empty($details['disqualification_feedback'])) {
                     throw new RuntimeException('Rejection category and feedback are required.');
@@ -916,11 +1145,21 @@ class CompanyManager
                 if (!$interviewStmt->execute()) throw new RuntimeException('Interview rejection details could not be saved.');
                 $interviewStmt->close();
 
-                $message = 'Your application for ' . $record['internship_title'] . ' was not selected. ' . $reason;
-                $this->createInterviewNotification($record['student_email'], 'Application Update: ' . $record['internship_title'], $message);
+                if ($communicationEvent !== null) {
+                    $title = $communicationEvent === 'decision_reversal'
+                        ? 'Application Decision Corrected: ' . $record['internship_title']
+                        : 'Application Update: ' . $record['internship_title'];
+                    $message = $communicationEvent === 'decision_reversal'
+                        ? 'A previous decision for your application to ' . $record['internship_title'] . ' has been corrected. The company will not be moving forward with your application.'
+                        : 'Your application for ' . $record['internship_title'] . ' was not selected at this time.';
+                    $this->createInterviewNotification($record['student_email'], $title, $message);
+                }
             }
 
             $this->conn->commit();
+            if ($communicationEvent !== null) {
+                $this->sendRecruitmentCommunication($communicationEvent, $communicationContext);
+            }
             return true;
         } catch (Throwable $exception) {
             $this->conn->rollback();
@@ -942,6 +1181,9 @@ class CompanyManager
             $isTerminal = !empty($record['hire_start_date']) || in_array($currentStatus, ['hired', 'selected', 'disqualified', 'rejected'], true);
             if (!$record || !$isTerminal) throw new RuntimeException('Interview is not closed for this company.');
 
+            $previousDecision = !empty($record['hire_start_date']) || in_array($currentStatus, ['hired', 'selected'], true)
+                ? 'Hired'
+                : 'Disqualified';
             $applicationId = (int) $record['application_id'];
             $statusStmt = $this->conn->prepare("UPDATE internship_applications SET status = 'Accepted', disqualification_reason = NULL WHERE application_id = ? AND LOWER(TRIM(status)) IN ('accepted', 'interviewing', 'hired', 'selected', 'disqualified', 'rejected')");
             if (!$statusStmt) throw new RuntimeException('Could not prepare application reopen.');
@@ -955,9 +1197,21 @@ class CompanyManager
             if (!$interviewStmt->execute()) throw new RuntimeException('Could not reopen interview.');
             $interviewStmt->close();
 
-            $message = 'Your interview for ' . $record['internship_title'] . ' has been reopened. The company will continue reviewing your candidacy.';
-            $this->createInterviewNotification($record['student_email'], 'Interview Reopened: ' . $record['internship_title'], $message);
+            $message = 'A previous ' . strtolower($previousDecision) . ' decision for your application to ' . $record['internship_title'] . ' has been corrected. Your interview is active again.';
+            $this->createInterviewNotification($record['student_email'], 'Application Decision Corrected: ' . $record['internship_title'], $message);
             $this->conn->commit();
+            $this->sendRecruitmentCommunication('decision_reversal', [
+                'student_email' => $record['student_email'],
+                'company_name' => $record['company_name'],
+                'company_contact_number' => $record['company_contact_number'] ?? '',
+                'internship_title' => $record['internship_title'],
+                'previous_decision' => $previousDecision,
+                'current_decision' => 'Interview scheduled',
+                'interview_date' => $record['interview_date'],
+                'interview_time' => $record['interview_time'],
+                'interview_type' => $record['interview_type'],
+                'interview_link' => $record['interview_link'],
+            ]);
             return true;
         } catch (Throwable $exception) {
             $this->conn->rollback();
