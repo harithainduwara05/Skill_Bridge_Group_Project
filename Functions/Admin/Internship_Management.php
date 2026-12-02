@@ -8,7 +8,7 @@ require_once __DIR__ . "/Components/Common/AdminInit.php";
 <link rel="stylesheet" href="../../Assets/CSS/Admin/internship_management.css?v=<?php echo time(); ?>">
 
 <?php
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
@@ -106,4 +106,4 @@ include "../../Includes/dash_header.php";
 <!-- Internship Management Dedicated Script -->
 <script src="../../Assets/JS/Admin/internship_management.js?v=<?php echo time(); ?>"></script>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

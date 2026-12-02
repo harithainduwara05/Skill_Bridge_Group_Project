@@ -9,7 +9,7 @@ require_once __DIR__ . "/Components/Common/AdminInit.php";
 <link rel="stylesheet" href="../../Assets/CSS/Admin/profile.css">
 <link rel="stylesheet" href="../../Assets/CSS/Admin/usermanagement.css">
 <?php
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
@@ -48,4 +48,4 @@ include "../../Includes/dash_header.php";
 <!-- Admin Profile Dedicated Script -->
 <script src="../../Assets/JS/Admin/Profile.js?v=<?php echo time(); ?>"></script>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

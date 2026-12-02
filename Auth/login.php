@@ -213,7 +213,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['fp_action'])) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../Assets/CSS/login.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="../Assets/CSS/Auth/login.css?v=<?= time() ?>">
 </head>
 
 <body>
@@ -292,7 +292,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['fp_action'])) {
                     </button>
 
                     <div class="register-link">
-                        Don't have an account? <a href="../register.php">Create Account</a>
+                        Don't have an account? <a href="register.php">Create Account</a>
                     </div>
                 </form>
             </div>

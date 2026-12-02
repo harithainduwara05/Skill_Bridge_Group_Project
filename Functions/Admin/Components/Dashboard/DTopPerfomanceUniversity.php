@@ -11,36 +11,63 @@
                     include dirname(__DIR__) . "/Common/TableHeder.php";
                 ?>
                 <tbody>
-                    <?php
-                    $limit = (count($popularUni) < 3) ? count($popularUni) : 3;
-                    for ($x = 0; $x < $limit; $x++) {
-                        $acurate = ($totalAcPro > 0) ? ($popularUni[$x]["ACTIVE PROJECTS"] / $totalAcPro) * 100 : 0;
+                    <?php if (empty($popularUni)): ?>
+                        <tr>
+                            <td colspan="5" style="text-align:center; padding: 20px; color: #6b7280;">
+                                No university performance data available.
+                            </td>
+                        </tr>
+                    <?php else: ?>
+                        <?php
+                        $limit = min(count($popularUni), 3);
+                        for ($x = 0; $x < $limit; $x++):
+                            $uniRow = $popularUni[$x];
+                            $uniName = $uniRow['UNIVERSITY NAME'] ?? 'Unknown';
+                            $studentsCount = (int)($uniRow['STUDENTS'] ?? 0);
+                            $activeProjects = (int)($uniRow['ACTIVE PROJECTS'] ?? 0);
+                            $completedProjects = (int)($uniRow['COMPLETED PROJECTS'] ?? 0);
+                            $totalProjects = (int)($uniRow['TOTAL PROJECTS'] ?? 0);
+
+                            $completionRate = ($totalProjects > 0)
+                                ? (int)round(($completedProjects / $totalProjects) * 100)
+                                : 0;
+
+                            $progressClass = ($completionRate >= 70) ? 'high' : (($completionRate >= 40) ? 'medium' : 'low');
+
+                            $rawStatus = $uniRow['status'] ?? 'Inactive';
+                            $statusKey = strtolower(trim($rawStatus));
+                            if ($statusKey === 'active') {
+                                $statusClass = 'active';
+                            } elseif ($statusKey === 'hold' || $statusKey === 'pending') {
+                                $statusClass = 'hold';
+                            } else {
+                                $statusClass = 'inactive';
+                            }
                         ?>
                         <tr>
                             <td>
                                 <div class="university-info">
                                     <div class="university-logo mit">
-                                        <?php echo $popularUni[$x]['UNIVERSITY NAME'][0]; ?>
+                                        <?php echo htmlspecialchars(strtoupper(substr($uniName, 0, 1)), ENT_QUOTES, 'UTF-8'); ?>
                                     </div>
-                                    <span
-                                        class="university-name"><?php echo $popularUni[$x]['UNIVERSITY NAME']; ?></span>
+                                    <span class="university-name"><?php echo htmlspecialchars($uniName, ENT_QUOTES, 'UTF-8'); ?></span>
                                 </div>
                             </td>
-                            <td><?php echo $popularUni[$x]['STUDENTS']; ?></td>
-                            <td><?php echo $popularUni[$x]['ACTIVE PROJECTS']; ?></td>
+                            <td><?php echo $studentsCount; ?></td>
+                            <td><?php echo $activeProjects; ?></td>
                             <td>
                                 <div class="progress-bar-container">
                                     <div class="progress-bar">
-                                        <div class="progress-bar-fill high" style="width:<?php echo $acurate; ?>%;">
+                                        <div class="progress-bar-fill <?php echo $progressClass; ?>" style="width:<?php echo $completionRate; ?>%;">
                                         </div>
                                     </div>
-                                    <span class="progress-text"><?php echo $acurate; ?>%</span>
+                                    <span class="progress-text"><?php echo $completionRate; ?>%</span>
                                 </div>
                             </td>
-                            <td><span class="badge-status active"><?php echo $popularUni[$x]['status']; ?></span></td>
-                            <!--<td><button class="action-btn">⋮</button></td>-->
+                            <td><span class="badge-status <?php echo $statusClass; ?>"><?php echo htmlspecialchars($rawStatus, ENT_QUOTES, 'UTF-8'); ?></span></td>
                         </tr>
-                    <?php } ?>
+                        <?php endfor; ?>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>

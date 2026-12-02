@@ -8,7 +8,7 @@
  */
 
 require_once __DIR__ . "/Config/db.php";
-require_once __DIR__ . "/Session/session.php";
+require_once __DIR__ . "/Session/Session.php";
 
 $isLoggedIn = is_logged_in();
 $currentUser = current_user();

@@ -9,8 +9,8 @@ require_role('organization');
 require_once __DIR__ . "/../../Backend/Organization/notifications.php";
 
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Organization/notifications.css">';
-include "../../Includes/org_sidebar.php";
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_sidebar/org_sidebar.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 
@@ -53,4 +53,4 @@ include "../../Includes/dash_header.php";
 <script src="../../Assets/JS/Organization/notifications.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Organization/notifications.js') ?>"></script>
 
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

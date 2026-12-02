@@ -920,3 +920,175 @@
     transform: translateY(-5px);
     box-shadow: 0 14px 30px rgba(9, 39, 70, 0.11);
 }
+
+/* Data-driven recruitment report components */
+.reports-page-header { display: block; margin-bottom: 14px; }
+.reports-title-area { width: 100%; }
+.reports-title-area h1 { white-space: nowrap; font-size: clamp(24px, 2.2vw, 28px); }
+.reports-page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.reports-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+.reports-export-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.reports-page-header .export-btn, .reports-page-header .csv-btn { min-height: 38px; height: 38px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.reports-page-header .csv-btn { border-width: 1.5px; background: #ffffff; color: #123e70; }
+.period-selector { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 3px; min-height: 38px; box-sizing: border-box; }
+.period-btn { min-height: 30px; height: 30px; padding: 0 12px; border-radius: 6px; font-size: 12.5px; font-weight: 600; color: #475569; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; transition: color .22s ease, background-color .22s ease, box-shadow .22s ease; }
+.period-btn:hover { color: #0f172a; background: #e2e8f0; }
+.period-btn.active { background: #123e70; color: #ffffff; box-shadow: 0 2px 5px rgba(18, 62, 112, .18); }
+.custom-period-form.active { border-color: #123e70; box-shadow: 0 0 0 2px rgba(18, 62, 112, .08); }
+.custom-period-form { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 3px 6px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; min-height: 38px; box-sizing: border-box; }
+.custom-period-form label { display: flex; align-items: center; gap: 5px; color: #64748b; font-size: 11px; font-weight: 600; }
+.custom-period-form input { width: 122px; height: 30px; min-height: 30px; padding: 2px 6px; border: 1px solid #d7dee8; border-radius: 6px; background: #ffffff; color: #26384e; font: inherit; font-size: 12px; }
+.period-apply-btn { height: 30px; padding: 0 12px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+.period-apply-btn { min-height: 32px; padding: 0 10px; border: 0; border-radius: 5px; background: #123e70; color: #fff; font: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.period-apply-btn, .export-btn, .csv-btn, .report-pagination button { transition: color .22s ease, background-color .22s ease, border-color .22s ease, box-shadow .22s ease, transform .15s ease; }
+.report-scope-note { margin: -12px 0 18px; color: #64748b; font-size: 12px; line-height: 1.6; }
+.report-message { margin-bottom: 18px; padding: 13px 16px; border-radius: 8px; font-size: 13px; }
+.report-error { background: #fff1f0; border: 1px solid #ffd1cc; color: #a52a1a; }
+.metric-card.report-stat-card { position: relative; display: flex; align-items: center; gap: 14px; height: 116px; min-height: 116px; padding: 16px 18px; overflow: hidden; border: 1px solid #e9edf3; border-left: 4px solid #123e70; border-radius: 10px; box-shadow: 0 2px 10px rgba(15, 23, 42, .045); }
+.report-stat-card { transition: transform .22s ease, box-shadow .22s ease; }
+.applications-chart-card, .pipeline-card, .university-card, .conversion-card { transition: transform .22s ease, box-shadow .22s ease; }
+.report-stat-icon { transition: transform .22s ease; }
+.applications-stat { border-left-color: #123e70 !important; }
+.internships-stat { border-left-color: #ed7d24 !important; }
+.interviewing-stat { border-left-color: #d97706 !important; }
+.hired-stat { border-left-color: #16a34a !important; }
+.report-stat-icon { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border-radius: 9px; background: #eaf1f9; color: #123e70; font-size: 22px; }
+.internships-stat .report-stat-icon { background: #fff2e5; color: #c96314; }
+.interviewing-stat .report-stat-icon { background: #fff5df; color: #a85d00; }
+.hired-stat .report-stat-icon { background: #eaf7ef; color: #168347; }
+.report-stat-copy { min-width: 0; }
+.report-stat-copy .metric-label { margin-bottom: 4px; font-size: 10px; letter-spacing: .55px; }
+.metric-value { display: block; color: #0f172a; font-size: 28px; font-weight: 800; line-height: 1.08; }
+.metric-change { color: #123e70; font-size: 13px; font-weight: 800; }
+.metric-caption { margin: 4px 0 0; color: #64748b; font-size: 11px; line-height: 1.35; }
+.report-overview-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(270px, 1fr); gap: 22px; margin-bottom: 22px; }
+.report-lower-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, .75fr); gap: 22px; margin-bottom: 22px; }
+.applications-chart-card, .pipeline-card, .university-card { min-width: 0; min-height: 0; overflow: hidden; }
+.chart-area { height: 248px; margin: 10px 18px 18px; position: relative; }
+.chart-svg { top: 0; left: 0; height: 218px; overflow: visible; }
+.chart-grid line { stroke: #e8edf4; stroke-width: 1; }
+.chart-grid text { fill: #768397; font-size: 11px; }
+.chart-grid text { font-size: 10px; }
+.chart-axis-title { fill: #64748b; font-size: 11px; font-weight: 700; }
+.applications-bar { fill: #174a7e; rx: 3px; transition: fill .2s ease; }
+.applications-bar-group { cursor: pointer; outline: none; }
+.applications-bar-group:hover .applications-bar, .applications-bar-group:focus .applications-bar { fill: #ed7d24; }
+.applications-bar-hit-area { fill: transparent; pointer-events: all; }
+.applications-bar-group:focus-visible { outline: none; }
+.applications-bar-group:focus-visible .applications-bar { stroke: #ed7d24; stroke-width: 2; }
+.chart-labels { position: absolute; bottom: 0; left: 70px; right: 14px; display: flex; justify-content: space-between; gap: 8px; color: #64748b; font-size: 10px; }
+.chart-tooltip { position: absolute; top: 0; right: 0; z-index: 2; padding: 7px 10px; border-radius: 6px; background: #092746; color: #fff; font-size: 11px; opacity: 0; pointer-events: none; }
+.chart-tooltip.visible { opacity: 1; }
+.pipeline-list { padding: 22px 25px 8px; }
+.pipeline-row { margin-bottom: 18px; }
+.pipeline-row > div { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; color: #34445b; font-size: 12px; }
+.pipeline-row strong { color: #092746; }
+.pipeline-row strong small { margin-left: 4px; color: #64748b; font-size: 10px; font-weight: 600; }
+.pipeline-track { display: block; height: 7px; overflow: hidden; border-radius: 20px; background: #edf1f6; }
+.pipeline-track i { display: block; height: 100%; border-radius: inherit; background: #123e70; transition: width .24s ease; }
+.pipeline-track .pipeline-interviewing { background: #ed7d24; }
+.pipeline-track .pipeline-hired { background: #13854b; }
+.pipeline-track .pipeline-rejected { background: #c14646; }
+.pipeline-track .pipeline-pending { background: #315f95; }
+.pipeline-track .pipeline-other { background: #94a3b8; }
+.other-status-row { padding-top: 9px; border-top: 1px solid #edf0f4; }
+.pipeline-note { margin: 0; padding: 0 25px 20px; color: #718096; font-size: 10px; line-height: 1.45; }
+.university-list { margin: 0; padding: 12px 25px 23px; list-style: none; }
+.university-list li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #edf0f4; color: #34445b; font-size: 12px; }
+.university-list li:last-child { border-bottom: 0; }
+.university-list strong { color: #092746; }
+.conversion-card { display: flex; min-height: 180px; flex-direction: column; justify-content: center; padding: 24px; background: #fff; color: #26384e; border: 1px solid #e9edf3; border-left: 4px solid #16a34a; border-radius: 10px; box-shadow: 0 2px 10px rgba(15, 23, 42, .045); }
+.conversion-card .metric-label { color: #64748b; }
+.conversion-card > strong { color: #123e70; font-size: 38px; line-height: 1.15; }
+.conversion-card p { margin: 10px 0; color: #34445b; font-size: 13px; line-height: 1.45; }
+.conversion-card small { color: #718096; font-size: 10px; line-height: 1.45; }
+.report-empty { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 7px; padding: 30px 20px; text-align: center; color: #64748b; }
+.report-empty .material-symbols-outlined { color: #8da3bd; font-size: 30px; }
+.report-empty strong { color: #26384e; font-size: 13px; }
+.report-empty span:last-child { font-size: 11px; }
+.compact-empty { min-height: 220px; }
+.hiring-card-header { gap: 18px; flex-wrap: wrap; }
+.report-search { min-width: 220px; display: flex; align-items: center; gap: 8px; padding: 0 11px; border: 1px solid #d7dee8; border-radius: 7px; color: #64748b; }
+.report-search .material-symbols-outlined { font-size: 18px; }
+.report-search input { width: 100%; min-height: 38px; border: 0; outline: 0; color: #26384e; font: inherit; font-size: 12px; }
+.hiring-table { min-width: 950px; }
+.hiring-table th[data-sort] { cursor: pointer; white-space: nowrap; }
+.hiring-table th[data-sort]:focus-visible { outline: 2px solid #315f95; outline-offset: -2px; }
+.sort-indicator { margin-left: 5px; color: #8b98a9; font-size: 15px; vertical-align: middle; }
+.hiring-table thead { background: #eef3fd; }
+.hiring-table th { padding-top: 14px; padding-bottom: 14px; color: #52647a; font-size: 10px; letter-spacing: .045em; }
+.hiring-table td { padding-top: 13px; padding-bottom: 13px; font-size: 12px; }
+.internship-title-cell { min-width: 200px; color: #092746 !important; font-weight: 700; }
+.internship-status { display: inline-flex; padding: 5px 9px; border-radius: 20px; background: #e8f1ff; color: #123e70; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.internship-status.status-closed { background: #f1f3f6; color: #5f6876; }
+.internship-status.status-suspended, .internship-status.status-terminated { background: #fff0dc; color: #8c4a00; }
+.table-empty { min-height: 190px; }
+.report-pagination { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 14px 20px; color: #64748b; font-size: 11px; }
+.report-pagination > div { display: flex; gap: 8px; }
+.report-pagination button { min-height: 34px; padding: 0 13px; border: 1px solid #d6deea; border-radius: 6px; background: #fff; color: #123e70; font: inherit; font-weight: 700; cursor: pointer; }
+.report-pagination button:disabled { color: #9aa4b2; background: #f4f6f8; cursor: not-allowed; }
+.chart-empty-note { margin: 10px 20px 0; padding: 8px 10px; border-left: 3px solid #d8e2ee; color: #64748b; font-size: 11px; }
+.hiring-table tbody tr td { transition: background-color .2s ease; }
+.report-stat-card:focus-visible, .period-btn:focus-visible, .period-apply-btn:focus-visible,
+.export-btn:focus-visible, .csv-btn:focus-visible, .report-pagination button:focus-visible,
+.report-search input:focus-visible, .custom-period-form input:focus-visible {
+    outline: 2px solid #315f95;
+    outline-offset: 2px;
+}
+@media (hover: hover) {
+    .report-stat-card:hover { transform: translateY(-4px); box-shadow: 0 8px 20px rgba(15, 23, 42, .09); }
+    .report-stat-card:hover .report-stat-icon { transform: scale(1.06); }
+    .applications-chart-card:hover, .pipeline-card:hover, .university-card:hover, .conversion-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15, 23, 42, .07); }
+    .period-btn:not(.active):hover { background: #edf3fa; color: #123e70; }
+    .export-btn:hover, .period-apply-btn:hover { background: #0d3157; box-shadow: 0 4px 10px rgba(18, 62, 112, .17); }
+    .csv-btn:hover { background: #eef4fb; box-shadow: 0 3px 8px rgba(18, 62, 112, .12); }
+    .report-pagination button:not(:disabled):hover { background: #eef4fb; border-color: #9db3cc; }
+    #internshipPerformanceTable tbody tr:hover td { background: #f5f8fc; }
+}
+.period-btn:active, .export-btn:active, .csv-btn:active, .period-apply-btn:active, .report-pagination button:not(:disabled):active { transform: translateY(1px) scale(.99); }
+.report-generated { margin: 0 0 20px; text-align: right; color: #78869a; font-size: 10px; }
+
+@media (max-width: 1100px) {
+    .reports-header-actions { justify-content: flex-start; }
+    .report-overview-grid, .report-lower-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+    .reports-title-area h1 { white-space: normal; }
+    .reports-toolbar { align-items: stretch; padding: 9px; }
+    .reports-header-actions, .custom-period-form, .period-selector { width: 100%; }
+    .period-selector { flex-wrap: wrap; }
+    .period-btn { flex: 1 1 45%; padding: 8px; }
+    .custom-period-form label { flex: 1 1 35%; }
+    .custom-period-form input { width: 100%; }
+    .csv-btn, .export-btn { flex: 1; }
+    .chart-area { margin-right: 12px; margin-left: 12px; }
+    .metric-card.report-stat-card { height: auto; min-height: 108px; }
+    .hiring-card-header { align-items: stretch; }
+    .report-search { width: 100%; }
+    .report-pagination { align-items: flex-start; flex-direction: column; }
+}
+@media print {
+    .sidebar, .top-header, .sidebar-backdrop, .reports-header-actions, .reports-export-actions, .reports-toolbar, .report-search, .report-pagination, .company-dashboard-footer { display: none !important; }
+    .company-reports-page { width: 100% !important; margin: 0 !important; padding: 0; background: #fff; }
+    .metric-card, .analytics-card, .hiring-card, .conversion-card { break-inside: avoid; box-shadow: none !important; }
+    .report-overview-grid, .report-lower-grid { grid-template-columns: 1fr 1fr; }
+    .hiring-table { min-width: 0; font-size: 8pt; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .report-stat-card, .report-stat-icon, .applications-chart-card, .applications-bar, .pipeline-card,
+    .university-card, .conversion-card, .period-btn, .period-apply-btn, .export-btn,
+    .csv-btn, .report-pagination button, .hiring-table tbody tr td, .pipeline-track i {
+        transition: none !important;
+    }
+    .report-stat-card:hover, .applications-chart-card:hover, .pipeline-card:hover,
+    .university-card:hover, .conversion-card:hover { transform: none; }
+}
+
+@media (min-width: 681px) and (max-width: 1050px) {
+    .reports-header-actions { justify-content: flex-start; }
+    .reports-toolbar { align-items: flex-start; }
+}
+@media (min-width: 961px) {
+    .metrics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

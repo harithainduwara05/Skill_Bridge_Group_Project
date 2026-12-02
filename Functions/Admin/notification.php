@@ -9,7 +9,7 @@ require_once __DIR__ . "/Components/Common/AdminInit.php";
 <link rel="stylesheet" href="../../Assets/CSS/Admin/notification.css?v=<?php echo time(); ?>">
 <link rel="stylesheet" href="../../Assets/CSS/flash-toast.css">
 <?php
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
@@ -68,4 +68,4 @@ include "../../Includes/dash_header.php";
 <!-- Notification Dedicated Script -->
 <script src="../../Assets/JS/Admin/notification.js?v=<?php echo time(); ?>"></script>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

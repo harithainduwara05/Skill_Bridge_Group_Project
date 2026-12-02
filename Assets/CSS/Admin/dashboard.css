@@ -292,6 +292,16 @@
     font-size: 8px;
 }
 
+.badge-status.hold {
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fde68a;
+}
+.badge-status.hold::before {
+    content: '●';
+    font-size: 8px;
+}
+
 /* ============================================
    URGENT COMPLAINTS SECTION (Admin Exclusive)
    ============================================ */

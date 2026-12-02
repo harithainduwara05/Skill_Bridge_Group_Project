@@ -8,7 +8,7 @@ require_once __DIR__ . "/Components/Common/AdminInit.php";
 <link rel="stylesheet" href="../../Assets/CSS/Admin/complain.css?v=<?php echo time(); ?>">
 
 <?php
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
@@ -82,4 +82,4 @@ include "../../Includes/dash_header.php";
 <!-- Complaint Management Script -->
 <script src="../../Assets/JS/Admin/complain.js?v=<?php echo time(); ?>"></script>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

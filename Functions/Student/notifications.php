@@ -122,8 +122,8 @@ $pageTitle = 'Notifications | SkillBridge';
 $stylesheetPath = __DIR__ . '/../../Assets/CSS/Student/notifications.css';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/notifications.css?v='
     . (is_file($stylesheetPath) ? (string) filemtime($stylesheetPath) : '1') . '">';
-include __DIR__ . '/../../Includes/student_sidebar.php';
-include __DIR__ . '/../../Includes/dash_header.php';
+include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
+include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 ?>
 <main class="content notification-page">
     <section class="notification-header">
@@ -249,4 +249,4 @@ include __DIR__ . '/../../Includes/dash_header.php';
     <?php endif; ?>
 </main>
 <script src="../../Assets/JS/Student/notifications.js?v=2" defer></script>
-<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
+<?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>

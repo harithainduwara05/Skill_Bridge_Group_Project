@@ -11,8 +11,8 @@ require_once __DIR__ . "/../../Backend/Organization/proposal.php";
 // ?v=<file time> makes the browser load the NEW css every time the file changes
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Organization/proposal.css?v='
            . filemtime(__DIR__ . '/../../Assets/CSS/Organization/proposal.css') . '">';
-include "../../Includes/org_sidebar.php";
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_sidebar/org_sidebar.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 
@@ -729,4 +729,4 @@ include "../../Includes/dash_header.php";
 <script src="../../Assets/JS/Organization/proposal.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Organization/proposal.js') ?>"></script>
 
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

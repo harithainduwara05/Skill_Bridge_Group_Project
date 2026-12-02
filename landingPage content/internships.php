@@ -1,12 +1,27 @@
 <?php
 require_once __DIR__ . '/../Config/db.php';
 
-// Fetch internships
-$sql_internships = "SELECT * FROM internships";
+// Fetch internships with 3NF joins
+$sql_internships = "
+    SELECT i.*,
+           COALESCE(c.Name, 'Partner Company') AS company,
+           COALESCE(ind.industry_name, 'Technology') AS industry,
+           CONCAT(i.duration_value, ' ', i.duration_unit, IF(i.duration_value > 1, 's', '')) AS duration,
+           DATE_FORMAT(i.deadline_date, '%b %d, %Y') AS deadline,
+           (SELECT GROUP_CONCAT(t.tag_name ORDER BY t.tag_name SEPARATOR ', ')
+            FROM internship_tech_tag_map tm
+            INNER JOIN internship_tech_tags t ON tm.tag_id = t.tag_id
+            WHERE tm.internship_id = i.id) AS tech_tags
+    FROM internships i
+    LEFT JOIN company c ON i.company_email = c.Email
+    LEFT JOIN internship_industries ind ON i.industry_id = ind.industry_id
+    WHERE i.id NOT IN (SELECT internship_id FROM internship_moderation_logs WHERE status IN ('Suspended', 'Terminated'))
+    ORDER BY i.id DESC
+";
 $result_internships = $conn->query($sql_internships);
 
-$page_css = "Assets/CSS/internships.css";
-include '../Includes/header.php';
+$page_css = "Assets/CSS/LandingPage/internships.css";
+include '../Includes/landing_layout/landing_header.php';
 ?>
 
 <div class="internships-container">
@@ -63,9 +78,9 @@ include '../Includes/header.php';
                             <?php endif; ?>
                         </div>
                         <div class="internship-info">
-                            <h3 class="internship-title"><?php echo htmlspecialchars($internship['title']); ?></h3>
-                            <div class="internship-company"><?php echo htmlspecialchars($internship['company']); ?></div>
-                            <div class="internship-industry">🏢 <?php echo htmlspecialchars($internship['industry']); ?></div>
+                            <h3 class="internship-title"><?php echo htmlspecialchars($internship['title'] ?? 'Untitled Internship'); ?></h3>
+                            <div class="internship-company"><?php echo htmlspecialchars($internship['company'] ?? 'Partner Company'); ?></div>
+                            <div class="internship-industry">🏢 <?php echo htmlspecialchars($internship['industry'] ?? 'Technology'); ?></div>
                             
                             <div class="tech-tags">
                                 <?php 
@@ -81,8 +96,8 @@ include '../Includes/header.php';
                             </div>
 
                             <div class="internship-meta">
-                                <span>🕒 <?php echo htmlspecialchars($internship['duration']); ?></span>
-                                <span>📅 <?php echo htmlspecialchars($internship['deadline']); ?></span>
+                                <span>🕒 <?php echo htmlspecialchars($internship['duration'] ?? 'Not Specified'); ?></span>
+                                <span>📅 <?php echo htmlspecialchars($internship['deadline'] ?? 'Not Specified'); ?></span>
                             </div>
                         </div>
                         <div class="bookmark" style="opacity: 0.5;">🔖</div>
@@ -173,4 +188,4 @@ include '../Includes/header.php';
 
 </div>
 
-<?php include '../Includes/footer.php'; ?>
+<?php include '../Includes/landing_layout/landing_footer.php'; ?>

@@ -10,7 +10,7 @@ require_once __DIR__ . "/Components/Common/AdminInit.php";
 <link rel="stylesheet" href="../../Assets/CSS/Admin/reports_analytics.css?v=<?php echo time(); ?>">
 
 <?php
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
@@ -89,4 +89,4 @@ include "../../Includes/dash_header.php";
 <!-- Pure Native Vanilla JS Reports & Analytics Script (Zero External Libraries) -->
 <script src="../../Assets/JS/Admin/reports_analytics.js?v=<?php echo time(); ?>"></script>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

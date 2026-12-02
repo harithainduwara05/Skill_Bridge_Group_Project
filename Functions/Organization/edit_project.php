@@ -9,8 +9,8 @@ require_role('organization');
 require_once __DIR__ . "/../../Backend/Organization/edit_project.php";
 
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Organization/project_form.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Organization/project_form.css') . '">';
-include "../../Includes/org_sidebar.php";
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_sidebar/org_sidebar.php";
+include "../../Includes/actor_layout/actor_header.php";
 
 ?>
 
@@ -261,4 +261,4 @@ include "../../Includes/dash_header.php";
 <script src="../../Assets/JS/Organization/edit_project.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Organization/edit_project.js') ?>"></script>
 <script src="../../Assets/JS/Organization/project-validation.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Organization/project-validation.js') ?>"></script>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

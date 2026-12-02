@@ -15,7 +15,6 @@
     font-family: "Inter", sans-serif;
 }
 
-
 /* =========================
    PAGE HEADER
 ========================= */
@@ -182,77 +181,125 @@
 ========================= */
 
 .internship-toolbar {
-    padding: 15px;
+    padding: 14px 18px;
 
     background: #ffffff;
-    border: 1px solid #e0e6ee;
+    border: 1px solid #e2e8f0;
     border-radius: 12px;
 
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 15px;
+    flex-wrap: wrap;
+    gap: 12px;
 
     margin-bottom: 22px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .internship-search {
     position: relative;
-    width: 430px;
-    max-width: 100%;
+    flex: 1 1 240px;
+    min-width: 210px;
 }
 
 .internship-search .material-symbols-outlined {
     position: absolute;
-    left: 15px;
+    left: 12px;
     top: 50%;
     transform: translateY(-50%);
 
-    color: #8390a4;
-    font-size: 21px;
+    color: #94a3b8;
+    font-size: 18px;
 
     pointer-events: none;
 }
 
 .internship-search input {
     width: 100%;
-    min-height: 45px;
+    height: 40px;
 
-    padding: 10px 15px 10px 44px;
+    padding: 0 14px 0 36px;
 
-    border: 1px solid #d7dfea;
+    border: 1px solid #cbd5e1;
     border-radius: 8px;
 
-    background: #ffffff;
-    color: #293445;
+    background: #f8fafc;
+    color: #1e293b;
 
     font-family: "Inter", sans-serif;
-    font-size: 14px;
+    font-size: 13px;
 
+    box-sizing: border-box;
     outline: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .internship-search input:focus {
-    border-color: #4569aa;
-    box-shadow: 0 0 0 3px rgba(69, 105, 170, 0.08);
+    background: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.internship-filters {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
 }
 
 .internship-toolbar select {
-    min-width: 130px;
-    min-height: 45px;
+    min-width: 145px;
+    height: 40px;
 
-    padding: 0 14px;
+    padding: 0 12px;
 
-    border: 1px solid #d7dfea;
+    border: 1px solid #cbd5e1;
     border-radius: 8px;
 
-    background: #ffffff;
-    color: #394457;
+    background: #f8fafc;
+    color: #1e293b;
 
     font-family: "Inter", sans-serif;
     font-size: 13px;
 
     outline: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.internship-toolbar select:focus {
+    background: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.internship-reset-btn {
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #475569;
+    font-family: "Inter", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.internship-reset-btn .material-symbols-outlined {
+    font-size: 17px;
+}
+
+.internship-reset-btn:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+    border-color: #94a3b8;
 }
 
 
@@ -2159,6 +2206,64 @@ input:disabled {
     .delete-blocked-modal__actions button {
         width: 100%;
     }
+}
+
+/* Reactivation request button and confirmation dialog polish */
+.action-buttons .request-reactivation-action {
+    min-width: 148px;
+    min-height: 36px;
+    height: auto;
+    gap: 7px;
+    padding: 7px 10px;
+    color: #8a4b08;
+    background: #fff7ed;
+    border-color: #fed7aa;
+    font-size: 11px;
+    line-height: 1.25;
+    white-space: normal;
+    box-shadow: 0 2px 5px rgba(15, 23, 42, .06);
+    transition: transform .22s ease, box-shadow .22s ease, background-color .22s ease, border-color .22s ease;
+}
+.action-buttons .request-reactivation-action:not(:disabled):hover { transform: translateY(-2px); background: #ffedd5; border-color: #fdba74; box-shadow: 0 7px 14px rgba(120, 53, 15, .14); }
+.action-buttons .request-reactivation-action:not(:disabled):active { transform: translateY(0) scale(.98); box-shadow: 0 2px 4px rgba(120, 53, 15, .1); }
+.action-buttons .request-reactivation-action:focus-visible { outline: 3px solid rgba(234, 128, 33, .35); outline-offset: 2px; }
+.action-buttons .request-reactivation-action.is-submitted,
+.action-buttons .request-reactivation-action.is-submitted:disabled { min-width: 148px; color: #166534; background: #f0fdf4; border-color: #bbf7d0; cursor: default; opacity: 1; box-shadow: none; }
+.action-buttons .request-reactivation-action.is-submitted .material-symbols-outlined { color: #16a34a; }
+.reactivation-awaiting-approval { display: block; margin-top: 5px; color: #64748b; font-size: 10px; line-height: 1.35; text-align: center; }
+
+.reactivation-request-modal { animation: reactivationOverlayIn .2s ease both; }
+.reactivation-request-modal__panel { animation: reactivationPanelIn .22s ease both; }
+.reactivation-request-modal__icon { background: #fff1df; color: #c56512; }
+.reactivation-request-modal__panel > .reactivation-request-modal__intro { margin: 8px 0 18px; color: #64748b; font-size: 13px; line-height: 1.55; }
+.reactivation-request-modal__internship { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
+.reactivation-request-modal__internship span { color: #64748b; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.reactivation-request-modal__internship strong { color: #18345c; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.reactivation-request-modal__notice { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 22px; padding: 11px 12px; background: #fff8ed; border: 1px solid #ffdfb5; border-radius: 9px; }
+.reactivation-request-modal__notice > .material-symbols-outlined { flex: 0 0 auto; color: #b75c0b; font-size: 18px; }
+.reactivation-request-modal__notice p { margin: 0; color: #78420f; font-size: 12px; line-height: 1.5; }
+.reactivation-request-modal__actions { margin-top: 0; }
+.reactivation-request-modal__actions .primary-btn.is-loading { min-width: 150px; }
+.reactivation-request-modal__actions .request-submit-spinner { display: inline-block; animation: reactivationSpin .8s linear infinite; }
+.reactivation-request-modal__actions .request-submit-icon[hidden],
+.reactivation-request-modal__actions .request-submit-spinner[hidden] { display: none !important; }
+.reactivation-request-modal.is-closing { animation: reactivationOverlayOut .18s ease both; }
+.reactivation-request-modal.is-closing .reactivation-request-modal__panel { animation: reactivationPanelOut .18s ease both; }
+
+@keyframes reactivationOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes reactivationOverlayOut { to { opacity: 0; } }
+@keyframes reactivationPanelIn { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes reactivationPanelOut { to { opacity: 0; transform: translateY(5px) scale(.99); } }
+@keyframes reactivationSpin { to { transform: rotate(360deg); } }
+
+@media (hover: none) {
+    .action-buttons .request-reactivation-action:not(:disabled):hover { transform: none; box-shadow: 0 2px 5px rgba(15, 23, 42, .06); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .action-buttons .request-reactivation-action,
+    .reactivation-request-modal,
+    .reactivation-request-modal__panel,
+    .reactivation-request-modal__actions .request-submit-spinner { transition: none; animation: none !important; }
 }
 
 
