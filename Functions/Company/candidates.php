@@ -47,6 +47,12 @@ function companyCandidateResumeFilePath($storedPath)
 if ($company && $applicationId > 0) {
     $companyColumnCheck = $conn->query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internships' AND COLUMN_NAME = 'company_email' LIMIT 1");
     $hasNormalizedCompanySchema = $companyColumnCheck && $companyColumnCheck->num_rows > 0;
+    $internshipDeadlineColumns = [];
+    $internshipDeadlineColumnResult = $conn->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internships' AND COLUMN_NAME IN ('deadline_date', 'deadline')");
+    if ($internshipDeadlineColumnResult) while ($columnRow = $internshipDeadlineColumnResult->fetch_assoc()) $internshipDeadlineColumns[$columnRow['COLUMN_NAME']] = true;
+    $internshipDeadlineSelect = isset($internshipDeadlineColumns['deadline_date'])
+        ? 'i.deadline_date'
+        : (isset($internshipDeadlineColumns['deadline']) ? 'i.deadline' : 'NULL');
     $applicationColumns = [];
     $applicationColumnResult = $conn->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internship_applications'");
     if ($applicationColumnResult) while ($columnRow = $applicationColumnResult->fetch_assoc()) $applicationColumns[$columnRow['COLUMN_NAME']] = true;
@@ -65,7 +71,7 @@ if ($company && $applicationId > 0) {
                               ia.status AS application_status, ia.applied_date, {$activeInterviewSelect} AS active_interview_count, {$hireDecisionSelect} AS hire_decision_count,
                               " . $applicationSelect('application_title') . " AS application_title, " . $applicationSelect('cover_note') . " AS cover_note,
                               " . $applicationSelect('relevant_experience') . " AS relevant_experience, " . $applicationSelect('selection_rationale') . " AS selection_rationale,
-                              " . $applicationSelect('resume_file') . " AS resume_file, i.title AS internship_title
+                              " . $applicationSelect('resume_file') . " AS resume_file, i.title AS internship_title, {$internshipDeadlineSelect} AS internship_deadline
                        FROM internship_applications ia
                        INNER JOIN internships i ON i.id = ia.internship_id
                        INNER JOIN student s ON s.Email = ia.Email";
@@ -213,30 +219,104 @@ include '../../Includes/actor_layout/actor_header.php';
             $initials = strtoupper($firstInitial . $lastInitial);
             $academicYear = trim((string) ($candidate['year'] ?? ''));
             $degree = trim((string) ($candidate['degree'] ?? ''));
+            $university = trim((string) ($candidate['University'] ?? ''));
+            $university = preg_replace('/\s+/u', ' ', $university) ?? '';
+            $applicationTitle = trim((string) ($candidate['application_title'] ?? ''));
+            $internshipTitle = trim((string) ($candidate['internship_title'] ?? ''));
+            $appliedDate = trim((string) ($candidate['applied_date'] ?? ''));
+            $appliedDateTimestamp = $appliedDate !== '' ? strtotime($appliedDate) : false;
+            $formattedAppliedDate = $appliedDateTimestamp !== false ? date('M j, Y', $appliedDateTimestamp) : 'Not recorded';
+            $deadlineValue = trim((string) ($candidate['internship_deadline'] ?? ''));
+            $deadlineTimestamp = !in_array($deadlineValue, ['', '0000-00-00', '0000-00-00 00:00:00'], true) ? strtotime($deadlineValue) : false;
+            $formattedDeadline = $deadlineTimestamp !== false ? date('M j, Y', $deadlineTimestamp) : 'Not specified';
+            $deadlineExpired = $deadlineTimestamp !== false && $deadlineTimestamp < strtotime('today');
+            $profileImage = basename(str_replace('\\', '/', (string) ($candidate['profile_image'] ?? '')));
+            $profileImageSrc = '';
+            if ($profileImage !== '') {
+                $profileImageFolder = __DIR__ . '/../../Assets/Images/Student/Profile/';
+                $legacyProfileImageFolder = __DIR__ . '/../../Assets/Images/Student/';
+                if (is_file($profileImageFolder . $profileImage)) {
+                    $profileImageSrc = '../../Assets/Images/Student/Profile/' . rawurlencode($profileImage);
+                } elseif (is_file($legacyProfileImageFolder . $profileImage)) {
+                    $profileImageSrc = '../../Assets/Images/Student/' . rawurlencode($profileImage);
+                }
+            }
         ?>
+        <section class="candidate-profile-card">
+            <div class="candidate-avatar">
+                <?php if ($profileImageSrc !== ''): ?>
+                    <img src="<?= htmlspecialchars($profileImageSrc, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($candidateName, ENT_QUOTES, 'UTF-8') ?>">
+                <?php else: ?>
+                    <span><?= htmlspecialchars($initials) ?></span>
+                <?php endif; ?>
+            </div>
+            <div class="candidate-info">
+                <div class="candidate-profile-heading">
+                    <div>
+                        <p class="candidate-eyebrow">Candidate profile</p>
+                        <h1><?= htmlspecialchars($candidateName) ?></h1>
+                    </div>
+                    <span class="candidate-status status-<?= htmlspecialchars(strtolower($candidate['display_status']), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($candidate['display_status']) ?></span>
+                </div>
+                <p class="candidate-university"><?= htmlspecialchars($university !== '' ? $university : 'University not provided') ?></p>
+                <p class="candidate-degree"><?= htmlspecialchars($degree !== '' ? $degree : 'Degree not provided') ?><?= $academicYear !== '' ? ' · ' . htmlspecialchars($academicYear) : '' ?></p>
+                <div class="candidate-contact">
+                    <span><span class="material-symbols-outlined" aria-hidden="true">mail</span><?= htmlspecialchars($candidate['Email']) ?></span>
+                    <div class="candidate-profile-links">
+                        <?php foreach (['github' => 'GitHub', 'linkedin' => 'LinkedIn', 'website' => 'Website'] as $field => $label): ?>
+                            <?php $externalUrl = companyCandidateExternalUrl($candidate[$field] ?? ''); if ($externalUrl !== ''): ?><a href="<?= htmlspecialchars($externalUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($label) ?><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></a><?php endif; ?>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="candidate-card application-details-card">
+            <div class="section-title">
+                <span class="section-icon blue"><span class="material-symbols-outlined" aria-hidden="true">description</span></span>
+                <div><p class="candidate-eyebrow">Application</p><h2>Application Details</h2></div>
+            </div>
+            <div class="application-details-grid">
+                <div class="application-detail-item"><span>Internship title</span><strong><?= htmlspecialchars($internshipTitle !== '' ? $internshipTitle : 'Internship title unavailable') ?></strong></div>
+                <div class="application-detail-item"><span>Application title</span><strong><?= htmlspecialchars($applicationTitle !== '' ? $applicationTitle : 'No application title provided') ?></strong></div>
+                <div class="application-detail-item"><span>Applied date</span><strong class="application-applied-date"><?= htmlspecialchars($formattedAppliedDate) ?></strong></div>
+                <div class="application-detail-item"><span>Application deadline</span><strong class="internship-deadline-value<?= $deadlineExpired ? ' is-expired' : '' ?>"><?= htmlspecialchars($formattedDeadline) ?></strong><?php if ($deadlineExpired): ?><span class="deadline-expired-badge">Expired</span><?php endif; ?></div>
+                <div class="application-detail-item"><span>Current status</span><strong><span class="candidate-status status-<?= htmlspecialchars(strtolower($candidate['display_status']), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($candidate['display_status']) ?></span></strong></div>
+            </div>
+        </section>
+
         <div class="candidate-layout">
             <div class="candidate-main-column">
-                <section class="candidate-profile-card">
-                    <div class="profile-accent"></div>
-                    <div class="candidate-avatar"><?= htmlspecialchars($initials) ?></div>
-                    <div class="candidate-info">
-                        <h1><?= htmlspecialchars($candidateName) ?></h1>
-                        <h3><?= htmlspecialchars($candidate['University'] ?? 'University not provided') ?></h3>
-                        <p><strong>Applied for:</strong> <?= htmlspecialchars($candidate['internship_title'] ?? '') ?> · <strong>Status:</strong> <span class="candidate-status status-<?= strtolower($candidate['display_status']) ?>"><?= htmlspecialchars($candidate['display_status']) ?></span></p>
-                        <?php if (!empty($candidate['application_title'])): ?><p><strong>Application:</strong> <?= htmlspecialchars($candidate['application_title']) ?></p><?php endif; ?>
-                        <?php if (!empty($candidate['cover_note'])): ?><p><strong>Cover note:</strong> <?= nl2br(htmlspecialchars($candidate['cover_note'])) ?></p><?php endif; ?>
-                        <?php if (!empty($candidate['relevant_experience'])): ?><p><strong>Relevant experience:</strong> <?= nl2br(htmlspecialchars($candidate['relevant_experience'])) ?></p><?php endif; ?>
-                        <?php if (!empty($candidate['selection_rationale'])): ?><p><strong>Selection rationale:</strong> <?= nl2br(htmlspecialchars($candidate['selection_rationale'])) ?></p><?php endif; ?>
-                        <?php if (!empty($candidate['resume_file'])): ?><p><a class="candidate-btn candidate-btn-outline" href="candidates.php?application_id=<?= $applicationId ?>&amp;download=resume">View / download submitted CV</a></p><?php endif; ?>
-                        <p class="candidate-degree"><?= htmlspecialchars($degree ?: 'Degree not provided') ?><?= $academicYear !== '' ? ' · ' . htmlspecialchars($academicYear) : '' ?></p>
-                        <div class="candidate-contact">
-                            <span><span class="material-symbols-outlined">mail</span><?= htmlspecialchars($candidate['Email']) ?></span>
-                            <?php foreach (['github' => 'GitHub', 'linkedin' => 'LinkedIn', 'website' => 'Website'] as $field => $label): ?>
-                                <?php $externalUrl = companyCandidateExternalUrl($candidate[$field] ?? ''); if ($externalUrl !== ''): ?><a href="<?= htmlspecialchars($externalUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($label) ?></a><?php endif; ?>
-                            <?php endforeach; ?>
-                        </div>
-                        <?php if (!empty($candidate['bio'])): ?><p class="candidate-bio"><?= nl2br(htmlspecialchars($candidate['bio'])) ?></p><?php endif; ?>
-                    </div>
+                <?php if (!empty($candidate['bio'])): ?>
+                    <section class="candidate-card profile-summary-card">
+                        <div class="section-title"><span class="section-icon blue"><span class="material-symbols-outlined" aria-hidden="true">person</span></span><h2>Profile Summary</h2></div>
+                        <p class="candidate-prose"><?= nl2br(htmlspecialchars($candidate['bio'])) ?></p>
+                    </section>
+                <?php endif; ?>
+
+                <section class="candidate-card application-response-card">
+                    <div class="section-title"><span class="section-icon blue"><span class="material-symbols-outlined" aria-hidden="true">edit_note</span></span><h2>Cover Note</h2></div>
+                    <?php if (trim((string) ($candidate['cover_note'] ?? '')) !== ''): ?>
+                        <p class="candidate-prose"><?= nl2br(htmlspecialchars($candidate['cover_note'])) ?></p>
+                    <?php else: ?>
+                        <p class="candidate-empty">No cover note was included with this application.</p>
+                    <?php endif; ?>
+                </section>
+                <section class="candidate-card application-response-card">
+                    <div class="section-title"><span class="section-icon blue"><span class="material-symbols-outlined" aria-hidden="true">work_history</span></span><h2>Relevant Experience</h2></div>
+                    <?php if (trim((string) ($candidate['relevant_experience'] ?? '')) !== ''): ?>
+                        <p class="candidate-prose"><?= nl2br(htmlspecialchars($candidate['relevant_experience'])) ?></p>
+                    <?php else: ?>
+                        <p class="candidate-empty">No relevant experience was provided with this application.</p>
+                    <?php endif; ?>
+                </section>
+                <section class="candidate-card application-response-card">
+                    <div class="section-title"><span class="section-icon blue"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span></span><h2>Selection Rationale</h2></div>
+                    <?php if (trim((string) ($candidate['selection_rationale'] ?? '')) !== ''): ?>
+                        <p class="candidate-prose"><?= nl2br(htmlspecialchars($candidate['selection_rationale'])) ?></p>
+                    <?php else: ?>
+                        <p class="candidate-empty">No selection rationale was recorded for this application.</p>
+                    <?php endif; ?>
                 </section>
 
                 <div class="candidate-overview-grid">
@@ -268,11 +348,13 @@ include '../../Includes/actor_layout/actor_header.php';
                                         <?php if (!empty($project['category'])): ?><span class="project-category"><?= htmlspecialchars($project['category']) ?></span><?php endif; ?>
                                         <h3><?= htmlspecialchars($project['title']) ?></h3>
                                         <?php if (!empty($project['description'])): ?><p><?= nl2br(htmlspecialchars($project['description'])) ?></p><?php endif; ?>
-                                        <div class="project-meta">
-                                            <?php if (!empty($project['role'])): ?><span>Role: <?= htmlspecialchars($project['role']) ?></span><?php endif; ?>
-                                            <?php if ($project['progress'] !== null): ?><span>Progress: <?= (int) $project['progress'] ?>%</span><?php endif; ?>
-                                            <?php if (!empty($project['status'])): ?><span><?= htmlspecialchars($project['status']) ?></span><?php endif; ?>
-                                        </div>
+                                        <?php if (!empty($project['role']) || $project['progress'] !== null || !empty($project['status'])): ?>
+                                            <div class="project-meta">
+                                                <?php if (!empty($project['role'])): ?><span>Role: <?= htmlspecialchars($project['role']) ?></span><?php endif; ?>
+                                                <?php if ($project['progress'] !== null): ?><span>Progress: <?= (int) $project['progress'] ?>%</span><?php endif; ?>
+                                                <?php if (!empty($project['status'])): ?><span><?= htmlspecialchars($project['status']) ?></span><?php endif; ?>
+                                            </div>
+                                        <?php endif; ?>
                                         <?php if (!empty($project['tech_stack'])): ?><div class="tech-stack"><?php foreach (array_slice(array_map('trim', explode(',', $project['tech_stack'])), 0, 5) as $tech): ?><span><?= htmlspecialchars($tech) ?></span><?php endforeach; ?></div><?php endif; ?>
                                     </div>
                                 </article>
@@ -283,6 +365,19 @@ include '../../Includes/actor_layout/actor_header.php';
             </div>
 
             <aside class="candidate-side-column">
+                <section class="candidate-card submitted-resume-card">
+                    <div class="section-title"><span class="section-icon blue"><span class="material-symbols-outlined" aria-hidden="true">upload_file</span></span><div><p class="candidate-eyebrow">Student-submitted file</p><h2>Submitted Resume / CV</h2></div></div>
+                    <?php if ($candidateResumePath): ?>
+                        <p class="resume-description">The resume attached to this specific internship application.</p>
+                        <div class="submitted-resume-actions">
+                            <a class="candidate-btn candidate-btn-outline submitted-resume-btn" href="candidates.php?application_id=<?= $applicationId ?>&amp;download=resume" target="_blank" rel="noopener noreferrer"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View CV</a>
+                            <a class="candidate-btn candidate-btn-primary submitted-resume-btn" href="candidates.php?application_id=<?= $applicationId ?>&amp;download=resume&amp;resume_action=download"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download CV</a>
+                        </div>
+                    <?php else: ?>
+                        <p class="candidate-empty">No submitted CV is available for this application.</p>
+                    <?php endif; ?>
+                </section>
+
                 <section class="resume-card" id="resumePreview">
                     <div class="resume-header">
                         <div class="resume-heading"><strong>Candidate CV Preview</strong><span class="resume-profile-note">Profile-generated CV</span></div>
