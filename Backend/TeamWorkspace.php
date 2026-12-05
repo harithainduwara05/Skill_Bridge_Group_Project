@@ -19,14 +19,14 @@
 |     load          team_id, after_id     -> members, tasks, files, new messages, final report, team status
 |     send_message  team_id, message
 |     add_task      team_id, title, description, assignee (email or ''), due (Y-m-d or '')
-|                   a new task always starts in To Do
+|                   only the organization (it gives the work); a new task always starts in To Do
 |     move_task     task_id, col, note, link
 |                   Send for Review: note (what was done, required) + link (optional)
 |                   Send back / Reopen: note (what to change, required)
 |     task_detail   task_id  -> the task, what the student sent for review, the task history, the student's files
 |                   (the history is kept in the team chat: messages that start with "[Task #<id>] ")
 |                   who can move a task (TW_MOVES):
-|                     student (the task's assignee or the team leader):
+|                     student (the task's assignee; an open task is taken by the student who starts it):
 |                         To Do -> In Progress ("Start")        In Progress -> Review ("Send for Review")
 |                         In Progress -> To Do                   Review -> In Progress (take it back)
 |                     organization:
@@ -137,7 +137,7 @@ const TW_STATUS_SQL = "CASE
         WHEN EXISTS (SELECT 1 FROM team_final_reports r WHERE r.team_id = t.id AND r.status = 'accepted')  THEN 'completed'
         WHEN EXISTS (SELECT 1 FROM team_final_reports r WHERE r.team_id = t.id AND r.status = 'submitted') THEN 'ontrack'
         WHEN t.deadline < CURDATE()
-          OR EXISTS (SELECT 1 FROM team_tasks k WHERE k.team_id = t.id AND k.status <> 'Done' AND k.due_date < CURDATE())
+     OR EXISTS (SELECT 1 FROM team_tasks k WHERE k.team_id = t.id AND k.status NOT IN ('Done', 'Review') AND k.due_date < CURDATE())
                                                                                                           THEN 'behind'
         ELSE 'ontrack'
     END";
@@ -488,6 +488,10 @@ function twHandleRequest(mysqli $conn, ?array $user): void
                 twJson(['ok' => true]);
 
             case 'add_task':
+                // the organization gives the work; a student who needs a new task asks in the team chat
+                if ($role !== 'organization') {
+                    twJson(['ok' => false, 'message' => 'Only the organization can add tasks. Ask them in the team chat if a new task is needed.']);
+                }
                 $title    = trim(preg_replace('/\s+/', ' ', $_POST['title'] ?? ''));
                 $desc     = trim($_POST['description'] ?? '');
                 $col      = 'todo';                       // a new task always starts in To Do
@@ -568,9 +572,9 @@ function twHandleRequest(mysqli $conn, ?array $user): void
                         : ($col === 'done' ? 'Send the task for Review. The organization marks it as Done.'
                                            : 'This task can’t be moved there.')]);
                 }
-                // a student moves only their own task (the leader: any task); an open task is taken by the one who starts it
-                if ($who === 'student' && !$isLeader && $assignee !== '' && $assignee !== $email) {
-                    twJson(['ok' => false, 'message' => 'Only the student who has this task (or the team leader) can move it.']);
+                // a student moves only their own task; an open task is taken by the one who starts it
+                if ($who === 'student' && $assignee !== '' && $assignee !== $email) {
+                    twJson(['ok' => false, 'message' => 'Only the student who has this task can move it.']);
                 }
                 $note = trim($_POST['note'] ?? '');
                 $link = trim($_POST['link'] ?? '');
