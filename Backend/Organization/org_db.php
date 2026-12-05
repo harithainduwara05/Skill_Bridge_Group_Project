@@ -20,6 +20,22 @@ const ORG_PROJECT_SELECT = "SELECT p.*, c.category_name AS category, o.Name AS c
     LEFT JOIN project_categories c ON c.category_id = p.category_id
     LEFT JOIN organization o ON o.Email = p.organization_email";
 
+/** Titles of this organization's other projects (lower case), so one title is used only once */
+function orgTakenTitles(mysqli $conn, string $orgEmail, int $exceptProjectId = 0): array
+{
+    $q = $conn->prepare("SELECT LOWER(title) FROM projects WHERE organization_email = ? AND id <> ?");
+    $q->bind_param("si", $orgEmail, $exceptProjectId);
+    $q->execute();
+    return array_column($q->get_result()->fetch_all(), 0);
+}
+
+/** Skill names to suggest while typing (the skills list + skills already used in projects), A-Z */
+function orgSkillNames(mysqli $conn): array
+{
+    $res = $conn->query("SELECT skill_name FROM master_skills UNION SELECT skill_name FROM project_skills ORDER BY skill_name");
+    return array_column($res->fetch_all(), 0);
+}
+
 /** All project categories: [category_id => category_name], A-Z */
 function orgCategories(mysqli $conn): array
 {
@@ -55,8 +71,13 @@ function orgHandleAddCategory(mysqli $conn): void
     if ($len < ORG_CATEGORY_MIN || $len > ORG_CATEGORY_MAX) {
         $reply(['ok' => false, 'message' => 'The category name must be ' . ORG_CATEGORY_MIN . ' to ' . ORG_CATEGORY_MAX . ' characters.']);
     }
-    if (!preg_match('/\p{L}/u', $name)) {
-        $reply(['ok' => false, 'message' => 'The category name must contain letters.']);
+    // like a skill name: starts with an English letter, mostly letters, a real word (has a vowel)
+    // or an abbreviation in capitals ("AI / ML"); "ss", "123 abc" are not accepted
+    $letters = preg_match_all('/[A-Za-z]/', $name);
+    if (!preg_match('/^[A-Za-z]/', $name) || $letters < 2 || $letters * 2 < preg_match_all('/\S/', $name)
+        || preg_match('/^([A-Za-z])\1+$/i', $name)
+        || (!preg_match('/[aeiou]/i', $name) && !preg_match('/^[A-Z][A-Z0-9 &\/+.,()\-]*$/', $name))) {
+        $reply(['ok' => false, 'message' => 'Please enter a real category name in English (e.g. Game Development, AI / ML).']);
     }
     if (!preg_match('/^[\p{L}\p{N}][\p{L}\p{N} &\/+.,()\-]*$/u', $name)) {
         $reply(['ok' => false, 'message' => 'Use only letters, numbers, spaces and & / + . , ( ) -']);
@@ -120,4 +141,43 @@ function orgRefreshTeamStatuses(mysqli $conn, string $orgEmail): void
     }
     // each member's progress = their tasks that are Done (from the Kanban board)
     twSyncProgress($conn, "p.organization_email = ?", "s", $orgEmail);
+}
+/* ---- Application deadline: Closed + Extended ----
+| "Closed" is not saved in projects.status: a Published project whose Application Deadline
+| has passed is shown as Closed. When the organization moves the deadline later (Edit Project),
+| it is Published again by itself.
+| Every extension is saved in project_deadline_changes (one row per change, like team_deadline_changes),
+| so the list can show "Extended on <date>" under the deadline.
+*/
+
+/** Published + the Application Deadline has passed -> 'closed' (for showing only) */
+function orgShownStatus(string $status, $deadline): string
+{
+    $ts = strtotime((string)$deadline);
+    if ($status === 'published' && $ts !== false && date('Y-m-d', $ts) < date('Y-m-d')) return 'closed';
+    return $status;
+}
+
+/** Latest deadline extension of each project of this organization: [project_id => ['old_deadline', 'changed_at']] */
+function orgLastExtensions(mysqli $conn, string $orgEmail): array
+{
+    $q = $conn->prepare("SELECT d.project_id, d.old_deadline, d.changed_at
+                           FROM project_deadline_changes d
+                           JOIN projects p ON p.id = d.project_id
+                          WHERE p.organization_email = ?
+                            AND d.change_id = (SELECT MAX(d2.change_id) FROM project_deadline_changes d2
+                                                WHERE d2.project_id = d.project_id)");
+    $q->bind_param("s", $orgEmail);
+    $q->execute();
+    $out = [];
+    foreach ($q->get_result()->fetch_all(MYSQLI_ASSOC) as $row) $out[(int)$row['project_id']] = $row;
+    return $out;
+}
+
+/** Save one extension (old -> new deadline, both 'Y-m-d') */
+function orgSaveDeadlineChange(mysqli $conn, int $projectId, string $oldDeadline, string $newDeadline): void
+{
+    $q = $conn->prepare("INSERT INTO project_deadline_changes (project_id, old_deadline, new_deadline) VALUES (?, ?, ?)");
+    $q->bind_param("iss", $projectId, $oldDeadline, $newDeadline);
+    $q->execute();
 }
