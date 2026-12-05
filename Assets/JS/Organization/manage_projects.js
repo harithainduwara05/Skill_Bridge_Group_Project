@@ -19,7 +19,7 @@ function openProjectView(id) {
 
     document.getElementById('pvTitle').textContent = d.title;
     document.getElementById('pvCategory').textContent = d.category;
-    const STATUS_LABELS = { reviewing: 'Reviewing', published: 'Published', inprogress: 'Active', hold: 'Hold', completed: 'Completed', draft: 'Draft' };
+    const STATUS_LABELS = { reviewing: 'Reviewing', published: 'Published', closed: 'Closed', inprogress: 'Active', hold: 'Hold', completed: 'Completed', draft: 'Draft' };
     const st = document.getElementById('pvStatus');
     st.className = 'badge-status ' + d.status;
     st.textContent = d.status ? (STATUS_LABELS[d.status] || (d.status.charAt(0).toUpperCase() + d.status.slice(1))) : '';
