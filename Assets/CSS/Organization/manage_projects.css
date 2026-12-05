@@ -560,6 +560,9 @@
 .badge-status.draft::before { content: '●'; font-size: 8px; }
 .badge-status.published::before,
 .badge-status.accepted::before { content: '●'; font-size: 8px; }
+/* Closed = Published, but the Application Deadline has passed (not saved, see orgShownStatus) */
+.badge-status.closed { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+.badge-status.closed::before { content: 'lock'; font-family: 'Material Symbols Outlined'; font-size: 13px; font-weight: 400; line-height: 1; }
 
 /* On Hold popup: "you did not change anything" warning (step 3) */
 .hm-nochange { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; padding: 11px 14px;
@@ -580,3 +583,7 @@
     border-color: #f87171;
     background: #fff;
 }
+
+/* under the deadline when it was moved later: "Extended on Dec 05, 2026" (like "Posted ..." under the title) */
+.deadline-extended { display: flex; align-items: center; gap: 3px; margin-top: 4px; font-size: 11px; color: #2563eb; white-space: nowrap; cursor: help; }
+.deadline-extended .material-symbols-outlined { font-size: 14px; }
