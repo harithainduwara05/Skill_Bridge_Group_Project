@@ -219,6 +219,10 @@ if (isset($_GET['posted'])) {
               'message' => "The project started with the current team of $n student" . ($n === 1 ? '' : 's') . ", so Students Required was changed to $n. No more students can join."];
 } elseif (isset($_GET['back_to_published'])) {
     $flash = ['type' => 'success', 'title' => 'Project updated – now Published', 'message' => 'Students Required is now more than the students in the team, so the project went back to Published. Students can join again; set it to Active when the team is full.'];
+} elseif (isset($_GET['extended'])) {
+    $newDl = formatDeadline($_GET['extended']);
+    $flash = ['type' => 'success', 'title' => 'Application deadline extended',
+              'message' => 'Students can send proposals until ' . ($newDl !== '' ? $newDl : 'the new deadline') . '.'];
 } elseif (isset($_GET['updated'])) {
     $flash = ['type' => 'success', 'title' => 'Project updated', 'message' => 'Your changes were saved successfully.'];
 } elseif (isset($_GET['deleted'])) {
@@ -237,6 +241,8 @@ unset($_SESSION['hold_error_msg']);
 // Project status flow:
 //   Reviewing  -> new project, waiting for the Admin (students can't see it)
 //   Published  -> Admin accepted it, students can see it and apply
+//   Closed     -> (not saved) Published, but the Application Deadline has passed, so no more
+//                 proposals. Moving the deadline later (Edit Project) makes it Published again.
 //   Active     -> (DB value 'inprogress') the organization sets it manually from
 //                 Edit Project, only after the required number of students joined
 //   Completed  -> set by the organization when the project is finished
@@ -286,8 +292,13 @@ foreach ($allProjects as &$ap) {
         $ap['status'] = 'published';
     }
     $ap['db_status'] = $ap['status'];
+    // Published + the Application Deadline has passed -> shown as Closed (nothing is saved)
+    $ap['status'] = orgShownStatus($ap['status'], $ap['deadline'] ?? '');
 }
 unset($ap);
+
+// Latest deadline extension of each project -> "Extended on ..." under the deadline
+$lastExtensions = orgLastExtensions($conn, $organization_email);
 
 // ---- Applicant counts ----
 // Applicants = students who sent a proposal (project_proposals)
@@ -402,9 +413,19 @@ function formatDeadline($raw) {
     return $ts !== false ? date('M d, Y', $ts) : $raw;
 }
 
+// Under the deadline, when it was moved later: "Extended on Dec 05, 2026" (the old date shows on hover)
+function extendedNote($projectId) {
+    global $lastExtensions;
+    $ext = $lastExtensions[(int)$projectId] ?? null;
+    if (!$ext) return '';
+    return '<div class="deadline-extended" title="Old deadline: ' . htmlspecialchars(formatDeadline($ext['old_deadline'])) . '">'
+         . '<span class="material-symbols-outlined">update</span>Extended on '
+         . htmlspecialchars(date('M d, Y', strtotime($ext['changed_at']))) . '</div>';
+}
+
 // Human-readable label for a status value (DB stores 'inprogress' for what's shown as "Active")
 function statusLabel($status) {
-    $labels = ['reviewing' => 'Reviewing', 'published' => 'Published', 'inprogress' => 'Active', 'hold' => 'Hold', 'rejected' => 'Rejected', 'completed' => 'Completed', 'draft' => 'Draft'];
+    $labels = ['reviewing' => 'Reviewing', 'published' => 'Published', 'closed' => 'Closed', 'inprogress' => 'Active', 'hold' => 'Hold', 'rejected' => 'Rejected', 'completed' => 'Completed', 'draft' => 'Draft'];
     return $labels[$status] ?? ucfirst($status);
 }
 

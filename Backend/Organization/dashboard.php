@@ -64,12 +64,14 @@ foreach ($recentProjects as &$rp) {
     if ($rp['status'] === 'inprogress' && (int)$rp['team_count'] < max(1, (int)($rp['members'] ?? 1))) {
         $rp['status'] = 'published';
     }
+    // Published + the Application Deadline has passed -> shown as Closed (same as Manage Projects)
+    $rp['status'] = orgShownStatus($rp['status'], $rp['deadline'] ?? '');
 }
 unset($rp);
 
 // Human-readable label for a status value (DB stores 'inprogress' for what's shown as "Active")
 function statusLabel($status) {
-    $labels = ['reviewing' => 'Reviewing', 'published' => 'Published', 'inprogress' => 'Active', 'hold' => 'Hold', 'rejected' => 'Rejected', 'completed' => 'Completed', 'draft' => 'Draft'];
+    $labels = ['reviewing' => 'Reviewing', 'published' => 'Published', 'closed' => 'Closed', 'inprogress' => 'Active', 'hold' => 'Hold', 'rejected' => 'Rejected', 'completed' => 'Completed', 'draft' => 'Draft'];
     return $labels[$status] ?? ucfirst($status);
 }
 

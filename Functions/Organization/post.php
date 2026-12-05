@@ -88,10 +88,14 @@ include "../../Includes/actor_layout/actor_header.php";
                 <div class="form-group">
                     <label class="form-label">Required Skills <span class="req">*</span></label>
                     <div class="chip-input-box" id="chipBox">
-                        <input type="text" id="chipInput" maxlength="30" placeholder="Type and press enter...">
+                        <input type="text" id="chipInput" maxlength="30" autocomplete="off" placeholder="Type a skill and press Enter...">
                     </div>
+                    <!-- skill names for the suggestions under the box (project-validation.js shows the matching ones while typing) -->
+                    <datalist id="skillSuggestions">
+                        <?php foreach ($skillNames as $skillName): ?><option value="<?= htmlspecialchars($skillName) ?>"><?php endforeach; ?>
+                    </datalist>
                     <input type="hidden" name="keywords" id="keywordsHidden" value="<?= old('keywords') ?>">
-                    <div class="form-hint">Press Enter after each skill (e.g. React, Python, Figma). Up to 10 skills.</div>
+                    <div class="form-hint">Type a skill and press Enter, or pick a suggestion (e.g. React, Python, SQL). Up to 10 skills.</div>
                     <?= fieldError($errors, 'keywords') ?>
                 </div>
             </div>
@@ -106,7 +110,7 @@ include "../../Includes/actor_layout/actor_header.php";
                 <div class="form-group">
                     <label class="form-label">Project Description <span class="req">*</span></label>
                     <textarea name="description" class="form-textarea" maxlength="3000" placeholder="Provide a high-level overview of the project goals..."><?= old('description') ?></textarea>
-                    <div class="form-hint">Tell students what the project is about.</div>
+                    <div class="form-hint">Tell students what the project is about (at least 30 characters).</div>
                     <?= fieldError($errors, 'description') ?>
                 </div>
 
@@ -151,8 +155,8 @@ include "../../Includes/actor_layout/actor_header.php";
                     </div>
                     <div class="form-group">
                         <label class="form-label">No. of Students Required <span class="req">*</span></label>
-                        <input type="number" min="1" max="10" step="1" name="students_required" class="form-input" value="<?= old('students_required') ?>" placeholder="e.g. 4">
-                        <div class="form-hint">Team size: 1 to 10 students.</div>
+                        <input type="number" min="2" max="10" step="1" name="students_required" class="form-input" value="<?= old('students_required') ?>" placeholder="e.g. 4">
+                        <div class="form-hint">Team size: 2 to 10 students.</div>
                         <?= fieldError($errors, 'students_required') ?>
                     </div>
                     <div class="form-group">

@@ -224,3 +224,15 @@
 .add-cat-cancel { background: #fff; border: 1px solid #d1d5db; color: #374151; }
 .add-cat-save { background: #0f2a4a; border: 1px solid #0f2a4a; color: #fff; }
 .add-cat-save:disabled { opacity: 0.6; cursor: wait; }
+
+/* Required Skills: matching skill names under the box while typing (project-validation.js) */
+.form-group:has(.skill-suggest) { position: relative; }
+.skill-suggest { position: absolute; z-index: 20; left: 0; right: 0; max-width: 360px; margin: 4px 0 0; padding: 4px;
+                 list-style: none; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+                 box-shadow: 0 8px 24px rgba(15, 42, 74, .12); }
+.skill-suggest[hidden] { display: none; }
+.skill-suggest li { padding: 8px 10px; border-radius: 6px; font-size: 14px; color: #1f2937; cursor: pointer; }
+.skill-suggest li:hover, .skill-suggest li.active { background: #eff6ff; color: #1d4ed8; }
+/* Edit Project: Published project whose Application Deadline has passed (Closed) */
+.deadline-closed-hint { display: flex; align-items: flex-start; gap: 5px; color: #c2410c; }
+.deadline-closed-hint .material-symbols-outlined { font-size: 16px; }

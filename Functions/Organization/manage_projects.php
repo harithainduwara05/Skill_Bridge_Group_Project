@@ -92,6 +92,7 @@ include "../../Includes/actor_layout/actor_header.php";
                 <option value="draft" <?=(($_GET['status'] ?? '') == 'draft') ? 'selected' : '' ?>>Draft</option>
                 <option value="reviewing" <?= (($_GET['status'] ?? '') == 'reviewing') ? 'selected' : '' ?>>Reviewing</option>
                 <option value="published" <?= (($_GET['status'] ?? '') == 'published') ? 'selected' : '' ?>>Published</option>
+                <option value="closed" <?= (($_GET['status'] ?? '') == 'closed') ? 'selected' : '' ?>>Closed (deadline passed)</option>
                 <option value="inprogress" <?= (($_GET['status'] ?? '') == 'inprogress') ? 'selected' : '' ?>>Active</option>
                 <option value="hold" <?= (($_GET['status'] ?? '') == 'hold') ? 'selected' : '' ?>>Hold</option>
                 <option value="completed" <?= (($_GET['status'] ?? '') == 'completed') ? 'selected' : '' ?>>Completed</option>
@@ -138,7 +139,7 @@ include "../../Includes/actor_layout/actor_header.php";
                             <th>Category</th>
                             <th>Applicants</th>
                             <th>Assigned Team</th>
-                            <th>Deadline</th>
+                            <th>Application Deadline</th>
                             <th>Status</th>
                             <th>Actions</th>
                         </tr>
@@ -177,7 +178,7 @@ include "../../Includes/actor_layout/actor_header.php";
                                     </div>
                                 <?php endif; ?>
                             </td>
-                            <td><?= htmlspecialchars(formatDeadline($p['deadline'])) ?></td>
+                            <td><?= htmlspecialchars(formatDeadline($p['deadline'])) ?><?= extendedNote($p['id']) ?></td>
                             <td>
                                 <span class="badge-status <?= htmlspecialchars($p['status']) ?>"><?= htmlspecialchars(statusLabel($p['status'])) ?></span>
                                 <?php if ($p['status'] === 'hold' && !empty($p['hold_response'])): /* the organization already answered the Admin */ ?>
@@ -277,7 +278,7 @@ include "../../Includes/actor_layout/actor_header.php";
                         </div>
                         <div>
                             <span class="material-symbols-outlined">event</span>
-                            <span>Deadline: <strong><?= htmlspecialchars(formatDeadline($p['deadline'])) ?></strong></span>
+                            <span>Application Deadline: <strong><?= htmlspecialchars(formatDeadline($p['deadline'])) ?></strong><?= extendedNote($p['id']) ?></span>
                         </div>
                     </div>
 

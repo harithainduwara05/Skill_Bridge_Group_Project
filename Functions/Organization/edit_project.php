@@ -74,10 +74,14 @@ include "../../Includes/actor_layout/actor_header.php";
                 <div class="form-group">
                     <label class="form-label">Required Skills <span class="req">*</span></label>
                     <div class="chip-input-box" id="chipBox">
-                        <input type="text" id="chipInput" maxlength="30" placeholder="Type and press enter...">
+                        <input type="text" id="chipInput" maxlength="30" autocomplete="off" placeholder="Type a skill and press Enter...">
                     </div>
+                    <!-- skill names for the suggestions under the box (project-validation.js shows the matching ones while typing) -->
+                    <datalist id="skillSuggestions">
+                        <?php foreach ($skillNames as $skillName): ?><option value="<?= htmlspecialchars($skillName) ?>"><?php endforeach; ?>
+                    </datalist>
                     <input type="hidden" name="keywords" id="keywordsHidden" value="<?= htmlspecialchars($project['keywords'] ?? '') ?>">
-                    <div class="form-hint">Press Enter after each skill (e.g. React, Python, Figma). Up to 10 skills.</div>
+                    <div class="form-hint">Type a skill and press Enter, or pick a suggestion (e.g. React, Python, SQL). Up to 10 skills.</div>
                     <?= fieldError($errors, 'keywords') ?>
                 </div>
             </div>
@@ -92,7 +96,7 @@ include "../../Includes/actor_layout/actor_header.php";
                 <div class="form-group">
                     <label class="form-label">Project Description <span class="req">*</span></label>
                     <textarea name="description" class="form-textarea" maxlength="3000"><?= htmlspecialchars($project['description'] ?? '') ?></textarea>
-                    <div class="form-hint">Tell students what the project is about.</div>
+                    <div class="form-hint">Tell students what the project is about (at least 30 characters).</div>
                     <?= fieldError($errors, 'description') ?>
                 </div>
 
@@ -138,7 +142,7 @@ include "../../Includes/actor_layout/actor_header.php";
                     <div class="form-group">
                         <label class="form-label">No. of Students Required <span class="req">*</span></label>
                         <!-- data-min: can't be less than the students already in the team -->
-                        <input type="number" min="<?= max(1, $assignedCount) ?>" max="10" step="1" name="students_required" class="form-input"
+                        <input type="number" min="<?= max(2, $assignedCount) ?>" max="10" step="1" name="students_required" class="form-input"
                                value="<?= htmlspecialchars((string)($project['members'] ?? '')) ?>" data-min="<?= (int)$assignedCount ?>">
                         <?= fieldError($errors, 'students_required') ?>
                         <?php if ($assignedCount > (int)($project['members'] ?? 1)): ?>
@@ -168,8 +172,15 @@ include "../../Includes/actor_layout/actor_header.php";
                         <!-- min / max: days before tomorrow or after 1 year are grey in the calendar and can't be picked -->
                         <input type="date" name="deadline" class="form-input" value="<?= htmlspecialchars($deadlineValue) ?>"
                                data-original="<?= htmlspecialchars($originalDeadline) ?>"
-                               min="<?= date('Y-m-d', strtotime('+1 day')) ?>" max="<?= date('Y-m-d', strtotime('+1 year')) ?>">
+                               <?php if ($project['status'] === 'published'): /* students already see it: only later dates */ ?>data-extend-only="1"<?php endif; ?>
+                               min="<?= ($project['status'] === 'published' && $originalDeadline !== '' && !$isClosed) ? date('Y-m-d', strtotime($originalDeadline . ' +1 day')) : date('Y-m-d', strtotime('+1 day')) ?>" max="<?= date('Y-m-d', strtotime('+1 year')) ?>">
+                        <?php if ($isClosed): ?>
+                        <div class="form-hint deadline-closed-hint"><span class="material-symbols-outlined">lock</span>Applications closed on <?= htmlspecialchars(date('M d, Y', strtotime($originalDeadline))) ?>. Choose a later date to extend it, so students can send proposals again.</div>
+                        <?php elseif ($project['status'] === 'published'): ?>
+                        <div class="form-hint">Last day students can apply. Students already see it, so you can only move it later (extend).</div>
+                        <?php else: ?>
                         <div class="form-hint">Last day students can apply. A new date must be after today.</div>
+                        <?php endif; ?>
                         <?= fieldError($errors, 'deadline') ?>
                     </div>
                     <div class="form-group">
@@ -209,7 +220,7 @@ include "../../Includes/actor_layout/actor_header.php";
                                 // Active needs at least one student in the team
                                 $locked = ($val === 'inprogress' && $project['status'] !== 'inprogress' && $assignedCount < 1); ?>
                                 <option value="<?= $val ?>" <?= ($selectedStatus === $val) ? 'selected' : '' ?> <?= $locked ? 'disabled' : '' ?>>
-                                    <?= $label ?>
+                                    <?= ($val === 'published' && $isClosed) ? 'Closed (application deadline passed)' : $label ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
