@@ -12,6 +12,7 @@ orgHandleAddCategory($conn);   // "+ Add a new category" (answers with JSON)
 $user = current_user();
 $organization_email = $user['email'];
 $categories = orgCategories($conn);   // [category_id => name] for the Category dropdown
+$skillNames = orgSkillNames($conn);   // suggestions for Required Skills
 
 // ---- Load the project (must belong to this organization) ----
 $projectId = (int)($_GET['id'] ?? 0);
@@ -58,6 +59,9 @@ $errors = [];   // field name => error message (shown under each field)
 $originalCategory = $project['category'] ?? '';
 $originalDeadline = !empty($project['deadline']) && strtotime($project['deadline'])
                   ? date('Y-m-d', strtotime($project['deadline'])) : '';
+
+// Published + the Application Deadline has passed = Closed (not saved): a later date opens it again
+$isClosed = orgShownStatus($project['status'], $originalDeadline) === 'closed';
 
 // ---- Project status flow ----
 //   Draft -> Reviewing (sent to Admin) -> Published (accepted by Admin, students can see it)
@@ -117,13 +121,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'preferred_year' => $preferred_year, 'deadline' => $deadline, 'visibility' => $visibility,
     ], $status === 'draft', [
         'categories'   => array_values($categories),
+        'taken_titles' => orgTakenTitles($conn, $organization_email, $projectId),
         'old_deadline' => $originalDeadline,
         'min_students' => $assignedCount,
     ]);
 
+    // Students already see the deadline of a Published project, so it can only be moved later (extended)
+    if (!isset($errors['deadline']) && $project['status'] === 'published'
+        && $originalDeadline !== '' && $deadline !== '' && $deadline < $originalDeadline) {
+        $errors['deadline'] = 'Students already see this deadline, so it can only be moved later (extended), not earlier.';
+    }
+
     $skills            = cleanSkills($keywords);
     $keywords          = implode(', ', $skills);
-    $students_required = $students_raw !== '' ? (int)$students_raw : 1;
+    $students_required = $students_raw !== '' ? (int)$students_raw : 2;
     if (!empty($errors)) {
         $flash = ['type' => 'error', 'message' => 'Please fix the highlighted fields.'];
     }
@@ -181,6 +192,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($stmt->execute()) {
                 orgSaveProjectSkills($conn, $projectId, $skills);   // one row per skill in project_skills
 
+                // Published project + a later deadline = extended: keep the change (project_deadline_changes)
+                $extended = $project['status'] === 'published' && $status === 'published'
+                         && $originalDeadline !== '' && $deadline > $originalDeadline;
+                if ($extended) orgSaveDeadlineChange($conn, $projectId, $originalDeadline, $deadline);
+
                 // Draft sent to the Admin -> notify every Admin (same as Post Project)
                 if ($project['status'] === 'draft' && $status === 'reviewing') {
                     $nTitle   = 'New Project Waiting for Approval';
@@ -206,6 +222,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     exit;
                 }
 
+                if ($extended) {
+                    header("Location: manage_projects.php?extended=" . urlencode($deadline));
+                    exit;
+                }
                 header("Location: manage_projects.php?updated=1"
                      . ($backToPublished ? "&back_to_published=1" : "")
                      . ($startedEarly ? "&started_early=" . $assignedCount : ""));
