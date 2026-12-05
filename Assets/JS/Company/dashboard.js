@@ -45,33 +45,26 @@ document.addEventListener('DOMContentLoaded', function() {
     const internshipsGrid = document.querySelector('.internships-grid');
 
     if (prevBtn && nextBtn && internshipsGrid) {
-        let currentIndex = 0;
-        
-        prevBtn.addEventListener('click', function() {
-            internshipsGrid.style.transform = 'scale(0.98)';
-            setTimeout(() => {
-                internshipsGrid.style.transform = 'scale(1)';
-            }, 150);
-        });
+        const updateSliderButtons = function() {
+            const maxScroll = internshipsGrid.scrollWidth - internshipsGrid.clientWidth;
+            prevBtn.disabled = internshipsGrid.scrollLeft <= 1;
+            nextBtn.disabled = maxScroll <= 1 || internshipsGrid.scrollLeft >= maxScroll - 1;
+            prevBtn.setAttribute('aria-disabled', prevBtn.disabled ? 'true' : 'false');
+            nextBtn.setAttribute('aria-disabled', nextBtn.disabled ? 'true' : 'false');
+        };
+        const scrollByCard = function(direction) {
+            const card = internshipsGrid.querySelector('.internship-card-link');
+            const gap = parseFloat(window.getComputedStyle(internshipsGrid).columnGap) || 0;
+            internshipsGrid.scrollBy({
+                left: direction * ((card ? card.getBoundingClientRect().width : internshipsGrid.clientWidth) + gap),
+                behavior: 'smooth'
+            });
+        };
 
-        nextBtn.addEventListener('click', function() {
-            internshipsGrid.style.transform = 'scale(0.98)';
-            setTimeout(() => {
-                internshipsGrid.style.transform = 'scale(1)';
-            }, 150);
-        });
+        prevBtn.addEventListener('click', function() { scrollByCard(-1); });
+        nextBtn.addEventListener('click', function() { scrollByCard(1); });
+        internshipsGrid.addEventListener('scroll', updateSliderButtons, { passive: true });
+        window.addEventListener('resize', updateSliderButtons);
+        window.requestAnimationFrame(updateSliderButtons);
     }
-
-    // Action menu triggers
-    const actionBtns = document.querySelectorAll('.action-menu-btn');
-    actionBtns.forEach(btn => {
-        btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            // Subtle feedback for dummy data
-            btn.style.transform = 'rotate(90deg)';
-            setTimeout(() => {
-                btn.style.transform = 'rotate(0deg)';
-            }, 250);
-        });
-    });
 });

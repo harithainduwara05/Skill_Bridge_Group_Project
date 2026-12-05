@@ -8,7 +8,7 @@ require_once __DIR__ . "/Components/Common/AdminInit.php";
 
 <link rel="stylesheet" href="../../Assets/CSS/Admin/university.css">
 <?php
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
@@ -89,7 +89,7 @@ include "../../Includes/dash_header.php";
 <?php require_once __DIR__ . '/Components/Universities/DeleteUniversity.php'; ?>
 <!--End Here-->
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>
 <script src="../../Assets/JS/Admin/universityData.js"></script>
 <script src="../../Assets/JS/Admin/university.js?v=<?= time() ?>"></script>
 <script>

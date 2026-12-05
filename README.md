@@ -216,63 +216,80 @@ Skill_Bridge_Group_Project/
 ├── Assets/                                # Static web assets
 │   ├── CSS/                               # Vanilla CSS stylesheets
 │   │   ├── Admin/                         # Admin stylesheets (reports_analytics.css, etc.)
+│   │   ├── Auth/                          # Authentication & registration stylesheets
 │   │   ├── Company/                       # Employer portal stylesheets
-│   │   ├── Organization/                  # University portal stylesheets
+│   │   ├── LandingPage/                   # Public landing page stylesheets
+│   │   ├── Organization/                  # University/organization portal stylesheets
 │   │   └── Student/                       # Student dashboard & profile stylesheets
 │   ├── JS/                                # Native Vanilla JS scripts
 │   │   ├── Admin/                         # Admin logic & SVG chart renderers
 │   │   ├── Company/                       # Employer interview & screening logic
+│   │   ├── Organization/                  # Organization project & evaluation logic
 │   │   └── Student/                       # Skills & project interaction logic
-│   └── images/                            # Platform illustrations, avatars, & branding
-├── Auth/                                  # Authentication & session controllers
+│   ├── Images/                            # Platform illustrations, avatars, & branding
+│   └── Uploads/                           # Uploaded resumes, org logos, & project docs (gitignored)
+├── Auth/                                  # Authentication & registration workflows
 │   ├── login.php                          # Multi-role authentication entrypoint
-│   ├── logout.php                         # Secure session invalidation
-│   ├── forgot_password.php                # Password recovery mechanism
-│   └── reset_password.php                 # Token-based credential reset
-├── Backend/                               # Modular business logic controllers
+│   ├── register.php                       # Multi-role self-registration workflow
+│   ├── Registation_handler.php            # Registration form processing & validation
+│   └── verify-email.php                   # University email token validation
+├── Backend/                               # Modular business logic controllers (Admin, Organization, Student)
 ├── Config/                                # Environment & database initialization
 │   └── db.php                             # MySQLi database connection instance
+├── Database/                              # SQL schema & database seed/dump files
 ├── Functions/                             # Core dashboard implementations by role
-│   └── Dashboards/
-│       ├── Admin/                         # Super Admin administrative module
-│       │   ├── dashboard.php              # Executive platform health metrics
-│       │   ├── User_Management.php        # Approvals, bulk CSV imports, & user status
-│       │   ├── university.php             # University accreditation audit
-│       │   ├── Project_Management.php     # System-wide project governance
-│       │   ├── Internship_Management.php  # Industrial openings audit
-│       │   ├── complain.php               # Grievance handling & support ticket queue
-│       │   └── reportandAnalysist.php     # Pure SVG executive analytics dashboard
-│       ├── Company/                       # Industrial partner module
-│       │   ├── dashboard.php              # Corporate recruitment overview
-│       │   ├── add_internship.php         # Create new internship vacancy
-│       │   ├── applications.php           # Screen student applicants
-│       │   └── interviews.php             # Candidate interview coordinator
-│       ├── Organization/                  # Academic university coordinator module
-│       │   ├── dashboard.php              # Faculty projects overview
-│       │   ├── manage_projects.php        # Project drafting and publishing
-│       │   ├── proposal.php               # Student team proposal evaluations
-│       │   ├── feedback.php               # Milestone grading and review notes
-│       │   └── reports.php                # Student academic performance exports
-│       └── Student/                       # Student development module
-│           ├── dashboard.php              # Central student roadmap & stats
-│           ├── check_student_access.php   # Year 3 & 4 Internship eligibility gatekeeper
-│           ├── skills.php                 # Skill matrix, assessment & progress
-│           ├── projects.php               # Browse & join real-world projects
-│           ├── teams.php                  # Peer collaboration & team formation
-│           ├── portfolio.php              # Showcase completed projects & repositories
-│           ├── certificates.php           # Verified credentials and badges
-│           └── internships.php            # Senior internship application gateway
-├── Includes/                              # Modular layout partials
-│   ├── admin_sidebar.php                  # Administrative navigation sidebar
-│   ├── dash_header.php                    # Authenticated dashboard top navigation
-│   ├── dash_footer.php                    # Shared footer & script inclusions
-│   └── header.php                         # Public landing page navigation
+│   ├── Admin/                             # Super Admin administrative module
+│   │   ├── dashboard.php                  # Executive platform health metrics
+│   │   ├── User_Management.php            # Approvals, bulk CSV imports, & user status
+│   │   ├── university.php                 # University accreditation audit
+│   │   ├── Project_Management.php         # System-wide project governance
+│   │   ├── Internship_Management.php      # Industrial openings audit
+│   │   ├── complain.php                   # Grievance handling & support ticket queue
+│   │   └── reportandAnalysist.php         # Pure SVG executive analytics dashboard
+│   ├── Company/                           # Industrial partner module
+│   │   ├── dashboard.php                  # Corporate recruitment overview
+│   │   ├── add_internship.php             # Create new internship vacancy
+│   │   ├── applications.php               # Screen student applicants
+│   │   └── interviews.php                 # Candidate interview coordinator
+│   ├── Organization/                      # Academic university coordinator module
+│   │   ├── dashboard.php                  # Faculty projects overview
+│   │   ├── manage_projects.php            # Project drafting and publishing
+│   │   ├── proposal.php                   # Student team proposal evaluations
+│   │   ├── feedback.php                   # Milestone grading and review notes
+│   │   └── reports.php                    # Student academic performance exports
+│   └── Student/                           # Student development module
+│       ├── dashboard.php                  # Central student roadmap & stats
+│       ├── check_student_access.php       # Year 3 & 4 Internship eligibility gatekeeper
+│       ├── skills.php                     # Skill matrix, assessment & progress
+│       ├── projects.php                   # Browse & join real-world projects
+│       ├── teams.php                      # Peer collaboration & team formation
+│       ├── portfolio.php                  # Showcase completed projects & repositories
+│       ├── certificates.php               # Verified credentials and badges
+│       └── internships.php                # Senior internship application gateway
+├── Includes/                              # Modular layout partials & shared components
+│   ├── actor_layout/                      # Authenticated actor dashboard layout
+│   │   ├── actor_header.php               # Shared top navigation for all actors
+│   │   └── actor_footer.php               # Shared footer for all actors
+│   ├── actor_sidebar/                     # Role-specific navigation sidebars
+│   │   ├── admin_sidebar.php
+│   │   ├── company_sidebar.php
+│   │   ├── org_sidebar.php
+│   │   └── student_sidebar.php
+│   ├── landing_layout/                    # Public landing page layout
+│   │   ├── landing_header.php             # Public landing page navigation
+│   │   └── landing_footer.php             # Public landing page footer
+│   ├── policy_modal.php                   # Reusable Terms of Service & Privacy Policy modal
+│   └── simple_smtp.php                    # Native SMTP email helper
 ├── Session/                               # Session state & security enforcement
 │   └── session.php                        # require_login() & require_role() guards
+├── tests/                                 # Automated test suites & reports
+├── .env                                   # Local environment configuration (gitignored)
+├── .env.example                           # Environment variable template (safe to commit)
+├── .gitignore                             # Git ignore rules (env, OS files, uploads)
+├── .htaccess                              # Apache rewrite, directory index & error rules
+├── help_center.php                        # Public & authenticated Help Center & complaints portal
 ├── index.php                              # Public landing page & platform portal
-├── register.php                           # Multi-role self-registration workflow
-├── verify-email.php                       # University email token validation
-├── mainDb.sql                             # Complete relational database dump
+├── notFoundPage.php                       # Global 404 / 403 error page
 └── README.md                              # Comprehensive project documentation
 ```
 
@@ -328,7 +345,7 @@ cd Skill_Bridge_Group_Project
 1. Launch **XAMPP Control Panel** and start both **Apache** and **MySQL**.
 2. Open your browser and navigate to **phpMyAdmin**: [http://localhost/phpmyadmin](http://localhost/phpmyadmin).
 3. Create a new database named `skillbridge_db` with `utf8mb4_general_ci` collation.
-4. Select `skillbridge_db`, navigate to the **Import** tab, choose the file [`mainDb.sql`](file:///c:/xampp/htdocs/Skill_Bridge_Group_Project/mainDb.sql), and click **Go**.
+4. Select `skillbridge_db`, navigate to the **Import** tab, choose the file [`Database/skillbridge_db.sql`](file:///c:/xampp/htdocs/Skill_Bridge_Group_Project/Database/skillbridge_db.sql), and click **Go**.
 
 ### 4. Verify Database Configuration
 Ensure [`Config/db.php`](file:///c:/xampp/htdocs/Skill_Bridge_Group_Project/Config/db.php) matches your local database credentials:
@@ -359,7 +376,7 @@ http://localhost/Skill_Bridge_Group_Project/
 
 ## 🔑 Default Demo Credentials for Evaluation
 
-All demo accounts in [`mainDb.sql`](file:///c:/xampp/htdocs/Skill_Bridge_Group_Project/mainDb.sql) are pre-seeded with the universal password: **`1234`**
+All demo accounts in [`Database/skillbridge_db.sql`](file:///c:/xampp/htdocs/Skill_Bridge_Group_Project/Database/skillbridge_db.sql) are pre-seeded with the universal password: **`1234`**
 
 | Role | Demo Email Address | Password | Profile / Context |
 | :--- | :--- | :--- | :--- |

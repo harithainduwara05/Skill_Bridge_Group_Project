@@ -253,8 +253,8 @@ $pageTitle = 'My Portfolio | SkillBridge';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/portfolio.css?v=' . time() . '">'
     . '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">';
 
-include __DIR__ . '/../../Includes/student_sidebar.php';
-include __DIR__ . '/../../Includes/dash_header.php';
+include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
+include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 
 ?>
 
@@ -590,10 +590,10 @@ include __DIR__ . '/../../Includes/dash_header.php';
             <button type="button" class="close" onclick="portfolioClose('projectModal')" aria-label="Close">×</button>
         </div>
         <div class="modal-content">
-            <label>Project Name<input name="title" type="text" maxlength="150" required></label>
-            <label>Description<textarea name="description" maxlength="10000"></textarea></label>
-            <label>Skills Used (comma-separated)<input name="technologies" type="text" placeholder="PHP, React, MySQL"></label>
-            <label>Project URL<input name="repository_url" type="url" placeholder="https://github.com/..."></label>
+            <label>Project Name <span style="color:red; font-weight:bold;">*</span><input name="title" type="text" maxlength="150" placeholder="e.g., Smart Campus Energy Monitor" required></label>
+            <label>Description <span style="color:red; font-weight:bold;">*</span><textarea name="description" maxlength="10000" placeholder="Describe what you built, your role, and key outcomes (min 10 characters)" required></textarea></label>
+            <label>Skills Used (comma-separated) <span style="color:red; font-weight:bold;">*</span><input name="technologies" type="text" maxlength="600" placeholder="PHP, React, MySQL" required></label>
+            <label>Project URL<input name="repository_url" type="url" maxlength="500" placeholder="https://github.com/..."></label>
             <label>Project Image<input name="project_image" type="file" accept="image/jpeg,image/png,image/webp"></label>
             <label>Project Status
                 <select name="project_status" id="projectStatusSelect">
@@ -614,7 +614,7 @@ include __DIR__ . '/../../Includes/dash_header.php';
 
 <!-- Certificate Modal -->
 <div class="modal" id="certificateModal" role="dialog" aria-modal="true" aria-labelledby="certificateModalTitle">
-    <form class="modal-box" method="post" enctype="multipart/form-data">
+    <form class="modal-box" method="post" id="certificateForm" enctype="multipart/form-data">
         <input type="hidden" name="csrf" value="<?= portfolioEsc($csrf) ?>">
         <input type="hidden" name="action" value="save_certificate">
         <input type="hidden" name="id" value="">
@@ -623,16 +623,15 @@ include __DIR__ . '/../../Includes/dash_header.php';
             <button type="button" class="close" onclick="portfolioClose('certificateModal')" aria-label="Close">×</button>
         </div>
         <div class="modal-content">
-            <label>Certificate Name<input name="certificate_name" maxlength="150" required></label>
-            <label>Issuing Organization<input name="issuer" maxlength="150" required></label>
-            <label>Issue Date<input name="issue_date" type="date"></label>
-            <label>Expiration Date<input name="expiration_date" type="date"></label>
+            <label>Certificate Name <span style="color:red; font-weight:bold;">*</span><input name="certificate_name" maxlength="150" placeholder="e.g., Google AI Essentials" required></label>
+            <label>Issuing Organization <span style="color:red; font-weight:bold;">*</span><input name="issuer" maxlength="150" placeholder="e.g., Google, Coursera, AWS" required></label>
+            <label>Issue Date <span style="color:red; font-weight:bold;">*</span><input name="issue_date" id="certIssueDate" type="date" required></label>
+            <label>Expiration Date<input name="expiration_date" id="certExpDate" type="date"></label>
             <label>Skills Used (comma-separated)
                 <input name="skills" maxlength="1500" placeholder="Python, TensorFlow, Machine Learning">
             </label>
-            <p class="portfolio-field-hint">List the skills demonstrated by this certificate.</p>
-            <label>Credential ID<input name="credential_id" maxlength="150"></label>
-            <label>Credential URL<input name="credential_url" type="url"></label>
+            <label>Credential ID<input name="credential_id" maxlength="150" placeholder="e.g., AWS-12345"></label>
+            <label>Credential URL<input name="credential_url" type="url" maxlength="500" placeholder="https://..."></label>
             <label>Certificate File (PDF or image)<input name="certificate_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"></label>
             <p class="portfolio-field-hint">Maximum 5 MB. Supported: PDF, JPG, PNG, WebP. When editing, leave empty to keep the existing file.</p>
         </div>
@@ -664,7 +663,7 @@ include __DIR__ . '/../../Includes/dash_header.php';
 
 <!-- Internal Project Edit Modal -->
 <div class="modal" id="internalEditModal" role="dialog" aria-modal="true" aria-labelledby="internalEditTitle">
-    <form class="modal-box" method="post">
+    <form class="modal-box" method="post" id="internalEditForm">
         <input type="hidden" name="csrf" value="<?= portfolioEsc($csrf) ?>">
         <input type="hidden" name="action" value="save_internal">
         <input type="hidden" name="id" value="">
@@ -674,15 +673,104 @@ include __DIR__ . '/../../Includes/dash_header.php';
         </div>
         <div class="modal-content">
             <p>These edits affect your portfolio only, not the organization's project.</p>
-            <label>Portfolio title<input name="title" maxlength="150" required></label>
-            <label>Portfolio description<textarea name="description" maxlength="10000"></textarea></label>
+            <label>Portfolio title <span style="color:red; font-weight:bold;">*</span><input name="title" maxlength="150" required></label>
+            <label>Portfolio description <span style="color:red; font-weight:bold;">*</span><textarea name="description" maxlength="10000" required></textarea></label>
         </div>
         <div class="modal-footer"><button class="save-btn" type="submit">Save Changes</button></div>
     </form>
 </div>
 
 <script>
-// --- Dynamic Date Rules for Projects ---
+// --- Validation Helpers ---
+const PORTFOLIO_HAS_LETTERS = /[A-Za-z]/;
+const PORTFOLIO_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+
+function failPortfolioField(el, message) {
+    if (!el) return false;
+    el.setCustomValidity(message);
+    el.reportValidity();
+    el.focus();
+    return false;
+}
+
+function validatePortfolioTextInput(el, label, minLen, maxLen) {
+    if (!el) return true;
+    const val = (el.value || '').trim();
+    if (val.length < minLen || val.length > maxLen) {
+        return failPortfolioField(el, `${label} must be between ${minLen} and ${maxLen} characters.`);
+    }
+    if (!PORTFOLIO_HAS_LETTERS.test(val)) {
+        return failPortfolioField(el, `${label} cannot contain only numbers or symbols; please include letters.`);
+    }
+    el.setCustomValidity('');
+    return true;
+}
+
+function validatePortfolioTagsInput(el, label, required) {
+    if (!el) return true;
+    const raw = (el.value || '').trim();
+    if (!raw) {
+        if (required) {
+            return failPortfolioField(el, `Please enter at least one ${label.toLowerCase()}.`);
+        }
+        el.setCustomValidity('');
+        return true;
+    }
+    const items = raw.split(',').map(s => s.trim()).filter(Boolean);
+    if (required && items.length === 0) {
+        return failPortfolioField(el, `Please enter at least one valid ${label.toLowerCase()}.`);
+    }
+    for (const item of items) {
+        if (item.length < 2 || item.length > 100 || !PORTFOLIO_HAS_LETTERS.test(item)) {
+            return failPortfolioField(el, `${label} "${item}" must be 2–100 characters and include letters (not numbers only).`);
+        }
+    }
+    el.setCustomValidity('');
+    return true;
+}
+
+function validatePortfolioUrlInput(el, label) {
+    if (!el) return true;
+    const val = (el.value || '').trim();
+    if (!val) {
+        el.setCustomValidity('');
+        return true;
+    }
+    try {
+        const parsed = new URL(val);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            return failPortfolioField(el, `${label} must start with http:// or https://`);
+        }
+    } catch (err) {
+        return failPortfolioField(el, `${label} must be a valid URL (e.g., https://...).`);
+    }
+    el.setCustomValidity('');
+    return true;
+}
+
+function validatePortfolioFileInput(el, allowedExts, label) {
+    if (!el || !el.files || el.files.length === 0) {
+        if (el) el.setCustomValidity('');
+        return true;
+    }
+    const file = el.files[0];
+    if (file.size < 1 || file.size > PORTFOLIO_MAX_BYTES) {
+        return failPortfolioField(el, `${label} must be greater than 0 bytes and no more than 5 MB.`);
+    }
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!allowedExts.includes(ext)) {
+        return failPortfolioField(el, `${label} must be one of: ${allowedExts.join(', ').toUpperCase()}.`);
+    }
+    el.setCustomValidity('');
+    return true;
+}
+
+document.querySelectorAll('.modal input, .modal textarea, .modal select').forEach(el => {
+    el.addEventListener('input', () => el.setCustomValidity(''));
+    el.addEventListener('change', () => el.setCustomValidity(''));
+});
+
+// --- Dynamic Date & Field Rules for Projects ---
 const pForm = document.getElementById('projectForm');
 const pStatus = document.getElementById('projectStatusSelect');
 const pStart = document.getElementById('projectStartDate');
@@ -708,9 +796,9 @@ if (pStatus) pStatus.addEventListener('change', updateProjectDateRules);
 if (pStart) {
     pStart.addEventListener('change', function() {
         if (this.value) {
-            pEnd.min = this.value; // Prevent picking an end date earlier than the start date
+            pEnd.min = this.value;
             if (pEnd.value && pEnd.value < this.value) {
-                pEnd.value = ''; // Reset invalid end date automatically
+                pEnd.value = '';
             }
         } else {
             pEnd.min = '';
@@ -720,12 +808,95 @@ if (pStart) {
 
 if (pForm) {
     pForm.addEventListener('submit', function(e) {
-        if (pStatus.value === 'Completed' && pStart.value && pEnd.value) {
-            if (pEnd.value < pStart.value) {
+        if (!validatePortfolioTextInput(pForm.elements.title, 'Project Name', 2, 150) ||
+            !validatePortfolioTextInput(pForm.elements.description, 'Description', 10, 10000) ||
+            !validatePortfolioTagsInput(pForm.elements.technologies, 'Skill', true) ||
+            !validatePortfolioUrlInput(pForm.elements.repository_url, 'Project URL') ||
+            !validatePortfolioFileInput(pForm.elements.project_image, ['jpg', 'jpeg', 'png', 'webp'], 'Project Image')) {
+            e.preventDefault();
+            return;
+        }
+        if (!pStart.value) {
+            failPortfolioField(pStart, 'Start Date is required.');
+            e.preventDefault();
+            return;
+        }
+        if (pStatus.value === 'Completed') {
+            if (!pEnd.value) {
+                failPortfolioField(pEnd, 'End Date is required when project status is Completed.');
                 e.preventDefault();
-                alert("The End Date cannot be earlier than the Start Date.");
-                pEnd.focus();
+                return;
             }
+            if (pEnd.value < pStart.value) {
+                failPortfolioField(pEnd, 'The End Date cannot be earlier than the Start Date.');
+                e.preventDefault();
+                return;
+            }
+        }
+    });
+}
+
+// --- Dynamic Date & Field Rules for Certificates ---
+const cForm = document.getElementById('certificateForm');
+const cIssue = document.getElementById('certIssueDate');
+const cExp = document.getElementById('certExpDate');
+
+if (cIssue && cExp) {
+    cIssue.addEventListener('change', function() {
+        if (this.value) {
+            cExp.min = this.value;
+            if (cExp.value && cExp.value < this.value) {
+                cExp.value = '';
+            }
+        } else {
+            cExp.min = '';
+        }
+    });
+}
+
+if (cForm) {
+    cForm.addEventListener('submit', function(e) {
+        if (!validatePortfolioTextInput(cForm.elements.certificate_name, 'Certificate Name', 2, 150) ||
+            !validatePortfolioTextInput(cForm.elements.issuer, 'Issuing Organization', 2, 150)) {
+            e.preventDefault();
+            return;
+        }
+        if (!cIssue.value) {
+            failPortfolioField(cIssue, 'Issue Date is required.');
+            e.preventDefault();
+            return;
+        }
+        if (cExp.value && cExp.value < cIssue.value) {
+            failPortfolioField(cExp, 'Expiration Date cannot be earlier than Issue Date.');
+            e.preventDefault();
+            return;
+        }
+        if (!validatePortfolioTagsInput(cForm.elements.skills, 'Skill', false)) {
+            e.preventDefault();
+            return;
+        }
+        const credIdEl = cForm.elements.credential_id;
+        const credIdVal = (credIdEl.value || '').trim();
+        if (credIdVal !== '' && (credIdVal.length < 2 || !PORTFOLIO_HAS_LETTERS.test(credIdVal))) {
+            failPortfolioField(credIdEl, 'Credential ID must be at least 2 characters and include letters (not numbers only).');
+            e.preventDefault();
+            return;
+        }
+        if (!validatePortfolioUrlInput(cForm.elements.credential_url, 'Credential URL') ||
+            !validatePortfolioFileInput(cForm.elements.certificate_file, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], 'Certificate File')) {
+            e.preventDefault();
+            return;
+        }
+    });
+}
+
+// --- Validation for Internal Project Display Modal ---
+const iForm = document.getElementById('internalEditForm');
+if (iForm) {
+    iForm.addEventListener('submit', function(e) {
+        if (!validatePortfolioTextInput(iForm.elements.title, 'Portfolio title', 2, 150) ||
+            !validatePortfolioTextInput(iForm.elements.description, 'Portfolio description', 10, 10000)) {
+            e.preventDefault();
         }
     });
 }
@@ -850,6 +1021,7 @@ function portfolioViewProject(project) {
 function portfolioEditInternal(project) {
     const modal = document.getElementById('internalEditModal');
     const form = modal.querySelector('form');
+    form.querySelectorAll('input, textarea').forEach(el => el.setCustomValidity(''));
     form.elements.id.value = project.id;
     form.elements.title.value = project.title || '';
     form.elements.description.value = project.description || '';
@@ -938,14 +1110,18 @@ function portfolioViewCertificate(certificate) {
 
 function portfolioOpen(id) {
     const modal = document.getElementById(id);
-    modal.querySelector('form').reset();
+    const form = modal.querySelector('form');
+    form.reset();
+    form.querySelectorAll('input, textarea, select').forEach(el => el.setCustomValidity(''));
     modal.querySelector('[name="id"]').value = '';
     modal.querySelector('h2').textContent = id === 'projectModal' ? 'Add Project' : 'Add Certificate';
     modal.style.display = 'flex';
     
-    // Apply initial dynamic rules based on defaults
     if (id === 'projectModal') {
         updateProjectDateRules();
+    }
+    if (id === 'certificateModal' && cExp) {
+        cExp.min = '';
     }
 }
 
@@ -966,10 +1142,8 @@ function portfolioEditProject(project) {
     form.elements.id.value = project.portfolio_project_id;
     form.elements.technologies.value = (project.technologies || []).join(', ');
     
-    // Update display and validation rules based on current status
     updateProjectDateRules();
     
-    // Ensure date restrictions apply correctly when editing
     if (project.start_date) {
         document.getElementById('projectEndDate').min = project.start_date;
     }
@@ -985,6 +1159,9 @@ function portfolioEditCertificate(certificate) {
     }
     form.elements.skills.value = (certificate.skills || []).join(', ');
     form.elements.id.value = certificate.certificate_id;
+    if (certificate.issue_date && cExp) {
+        cExp.min = certificate.issue_date;
+    }
 }
 
 function portfolioViewFeedback(fb) {
@@ -995,7 +1172,6 @@ function portfolioViewFeedback(fb) {
     info.className = 'portfolio-detail-info';
     info.style.marginBottom = '20px';
     
-    // Add Logo to Modal Info if exists
     if (fb.company_logo) {
         const logoImg = document.createElement('img');
         logoImg.src = '../../' + fb.company_logo;
@@ -1075,4 +1251,4 @@ document.addEventListener('keydown', event => {
     </div>
 </div>
 
-<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
+<?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>

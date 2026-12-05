@@ -1,41 +1,55 @@
 <?php
+declare(strict_types=1);
+
 final class StudentPortfolioRepository
 {
     private mysqli $db;
+    private bool $hasExpirationDate = false;
 
     public function __construct(mysqli $db)
     {
         $this->db = $db;
-        $this->ensureCertificatesSchema();
+        $checkCol = $this->db->query("SHOW COLUMNS FROM certificates LIKE 'expiration_date'");
+        if ($checkCol && $checkCol->num_rows > 0) {
+            $this->hasExpirationDate = true;
+        }
     }
 
-    private function ensureCertificatesSchema(): void
+    /* Text field is non-empty, within length limits, and contains at least one letter.*/
+    private function validateMeaningfulText(string $value, string $label, int $minLen = 2, int $maxLen = 150): string
     {
-        try {
-            $colsRes = $this->db->query("SHOW COLUMNS FROM `certificates`");
-            if (!$colsRes) {
-                return;
-            }
-            $existing = [];
-            while ($row = $colsRes->fetch_assoc()) {
-                $existing[strtolower($row['Field'])] = true;
-            }
+        $trimmed = trim($value);
+        $len = function_exists('mb_strlen') ? mb_strlen($trimmed) : strlen($trimmed);
 
-            if (!isset($existing['expiration_date'])) {
-                $this->db->query("ALTER TABLE `certificates` ADD COLUMN `expiration_date` DATE DEFAULT NULL AFTER `issue_date`");
-            }
-            if (!isset($existing['credential_id'])) {
-                $this->db->query("ALTER TABLE `certificates` ADD COLUMN `credential_id` VARCHAR(150) DEFAULT NULL AFTER `expiration_date`");
-            }
-            if (!isset($existing['credential_url'])) {
-                $this->db->query("ALTER TABLE `certificates` ADD COLUMN `credential_url` VARCHAR(500) DEFAULT NULL AFTER `credential_id`");
-            }
-            if (!isset($existing['created_at'])) {
-                $this->db->query("ALTER TABLE `certificates` ADD COLUMN `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP");
-            }
-        } catch (Throwable $e) {
-            error_log('ensureCertificatesSchema: ' . $e->getMessage());
+        if ($trimmed === '') {
+            throw new InvalidArgumentException("{$label} is required.");
         }
+        if ($len < $minLen || $len > $maxLen) {
+            throw new InvalidArgumentException("{$label} must be between {$minLen} and {$maxLen} characters.");
+        }
+        if (!preg_match('/[A-Za-z]/u', $trimmed)) {
+            throw new InvalidArgumentException("{$label} cannot contain only numbers or symbols; please include letters.");
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * Ensures an individual skill or technology tag is not numbers-only or symbol-only.
+     */
+    private function validateSkillOrTechnologyTag(string $value, string $label = 'Skill / Technology'): string
+    {
+        $trimmed = trim($value);
+        $len = function_exists('mb_strlen') ? mb_strlen($trimmed) : strlen($trimmed);
+
+        if ($trimmed === '' || $len < 2 || $len > 100) {
+            throw new InvalidArgumentException("{$label} \"{$trimmed}\" must be between 2 and 100 characters.");
+        }
+        if (!preg_match('/[A-Za-z]/u', $trimmed)) {
+            throw new InvalidArgumentException("{$label} \"{$trimmed}\" cannot be numbers or symbols only.");
+        }
+
+        return $trimmed;
     }
 
     public function summary(string $email): array
@@ -54,6 +68,11 @@ final class StudentPortfolioRepository
         $value = $stmt->get_result()->fetch_row()[0] ?? 0;
         $stmt->close();
         return (int) $value;
+    }
+
+    public function countProjects(string $email): int
+    {
+        return $this->scalar('SELECT COUNT(*) FROM student_portfolio_projects WHERE student_email = ?', $email);
     }
 
     public function projects(string $email, int $page = 1, int $perPage = 6): array
@@ -106,9 +125,10 @@ final class StudentPortfolioRepository
                     continue;
                 }
                 $name = trim($technology);
-                if ($name === '' || strlen($name) > 100) {
+                if ($name === '') {
                     continue;
                 }
+                $name = $this->validateSkillOrTechnologyTag($name, 'Skill / Technology');
                 $key = strtolower($name);
                 if (isset($seen[$key])) {
                     continue;
@@ -136,57 +156,57 @@ final class StudentPortfolioRepository
 
     public function saveProject(string $email, array $data, ?int $id = null): int
     {
-        $title = trim((string) ($data['title'] ?? ''));
-        $description = trim((string) ($data['description'] ?? ''));
+        $title = $this->validateMeaningfulText((string) ($data['title'] ?? ''), 'Project Name', 2, 150);
+        $description = $this->validateMeaningfulText((string) ($data['description'] ?? ''), 'Description', 10, 10000);
         $url = trim((string) ($data['repository_url'] ?? ''));
         $status = trim((string) ($data['project_status'] ?? 'Currently Working'));
         $start = trim((string) ($data['start_date'] ?? '')) ?: null;
         $end = trim((string) ($data['end_date'] ?? '')) ?: null;
         $image = trim((string) ($data['project_image'] ?? '')) ?: null;
         $technologyNames = $data['technologies'] ?? [];
-        
-        // Strict Data Limits
-        if (strlen($title) < 2 || strlen($title) > 150 || strlen($description) > 10000) {
-            throw new InvalidArgumentException('Enter a valid project title (2–150 characters) and description.');
+
+        if (!is_array($technologyNames) || count($technologyNames) > 40) {
+            throw new InvalidArgumentException('Invalid skills/technologies list.');
         }
 
-        // Strict Date Verification based on logic
-        if ($status === 'Currently Working') {
-            if ($start === null) {
-                throw new InvalidArgumentException('Start date is required when currently working on a project.');
+        $validatedTechs = [];
+        foreach ($technologyNames as $tech) {
+            if (!is_string($tech)) {
+                continue;
             }
-            $end = null; // Enforce no end date
-        } elseif ($status === 'Completed') {
-            if ($start === null || $end === null) {
-                throw new InvalidArgumentException('Both start and end dates are required for completed projects.');
+            $t = trim($tech);
+            if ($t === '') {
+                continue;
             }
-            if ($end < $start) {
-                throw new InvalidArgumentException('The end date cannot be earlier than the start date.');
-            }
+            $validatedTechs[] = $this->validateSkillOrTechnologyTag($t, 'Skill');
+        }
+        if (empty($validatedTechs)) {
+            throw new InvalidArgumentException('Please enter at least one valid skill or technology.');
         }
 
-        // Duplication Check
-        if ($id === null) {
-            $check = $this->db->prepare('SELECT portfolio_project_id FROM student_portfolio_projects WHERE student_email = ? AND LOWER(title) = LOWER(?)');
-            $check->bind_param('ss', $email, $title);
-            $check->execute();
-            if ($check->get_result()->num_rows > 0) {
-                $check->close();
-                throw new InvalidArgumentException('You have already added a project with this name.');
+        if ($url !== '' && (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true))) {
+            throw new InvalidArgumentException('Project URL must be a valid HTTP(S) URL.');
+        }
+        if (strlen($url) > 500 || !in_array($status, ['Completed', 'Currently Working'], true)) {
+            throw new InvalidArgumentException('Invalid project URL or status.');
+        }
+        if ($start === null) {
+            throw new InvalidArgumentException('Start Date is required.');
+        }
+        foreach ([$start, $end] as $date) {
+            if ($date !== null && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || DateTimeImmutable::createFromFormat('!Y-m-d', $date)?->format('Y-m-d') !== $date)) {
+                throw new InvalidArgumentException('Invalid project date.');
             }
-            $check->close();
-        } else {
-            if (!$this->ownsProject($email, $id)) {
-                throw new RuntimeException('Project not found or access denied.');
-            }
-            $check = $this->db->prepare('SELECT portfolio_project_id FROM student_portfolio_projects WHERE student_email = ? AND LOWER(title) = LOWER(?) AND portfolio_project_id != ?');
-            $check->bind_param('ssi', $email, $title, $id);
-            $check->execute();
-            if ($check->get_result()->num_rows > 0) {
-                $check->close();
-                throw new InvalidArgumentException('Another project with this name already exists in your portfolio.');
-            }
-            $check->close();
+        }
+        if ($status === 'Completed' && $end === null) {
+            throw new InvalidArgumentException('End Date is required when project status is Completed.');
+        }
+        if ($start !== null && $end !== null && $end < $start) {
+            throw new InvalidArgumentException('Project end date must be on or after the start date.');
+        }
+
+        if ($id !== null && !$this->ownsProject($email, $id)) {
+            throw new RuntimeException('Project not found or access denied.');
         }
 
         $this->db->begin_transaction();
@@ -205,7 +225,7 @@ final class StudentPortfolioRepository
                     $stmtOld->execute();
                     $oldImage = $stmtOld->get_result()->fetch_column();
                     $stmtOld->close();
-                    
+
                     if (!empty($oldImage) && $oldImage !== $image) {
                         $oldPath = __DIR__ . '/../../' . $oldImage;
                         if (is_file($oldPath)) {
@@ -219,9 +239,12 @@ final class StudentPortfolioRepository
                     WHERE portfolio_project_id = ? AND student_email = ?');
                 $stmt->bind_param('sssssssis', $title, $description, $url, $image, $status, $start, $end, $id, $email);
                 $stmt->execute();
+                if ($stmt->affected_rows === 0 && !$this->ownsProject($email, $id)) {
+                    throw new RuntimeException('Project not found.');
+                }
             }
             $stmt->close();
-            $this->replaceTechnologies($id, $technologyNames);
+            $this->replaceTechnologies($id, $validatedTechs);
             $this->db->commit();
             return $id;
         } catch (Throwable $exception) {
@@ -276,28 +299,15 @@ final class StudentPortfolioRepository
                        COALESCE((SELECT GROUP_CONCAT(ps.skill_name ORDER BY ps.skill_name SEPARATOR ', ')
                            FROM project_skills ps WHERE ps.project_id = p.id), '') AS tech_stack,
                        sp.role, sp.progress, sp.status AS student_status,
-                       ov.display_title, ov.display_description, ov.hidden,
-                       (SELECT t.id FROM org_teams t JOIN org_team_members tm ON tm.team_id = t.id WHERE t.project_id = p.id AND LOWER(tm.Email) = LOWER(sp.Email) ORDER BY t.id DESC LIMIT 1) AS team_id
+                       ov.display_title, ov.display_description, ov.hidden
                 FROM student_projects sp
                 INNER JOIN projects p ON p.id = sp.project_id
                 LEFT JOIN organization org ON org.Email = p.organization_email
                 LEFT JOIN student_internal_portfolio_overrides ov
                     ON ov.student_project_id = sp.student_project_id AND ov.student_email = sp.Email
-                WHERE LOWER(sp.Email) = LOWER(?)
-                  AND p.visibility = 'Public'
-                  AND LOWER(p.status) NOT IN ('hold', 'rejected', 'suspended', 'reviewing')
+                WHERE sp.Email = ? 
                   AND (ov.hidden IS NULL OR ov.hidden = 0)
-                  AND (
-                      LOWER(COALESCE(sp.status, '')) IN ('completed', 'complete', 'done')
-                      OR LOWER(COALESCE(p.status, '')) IN ('completed', 'complete', 'done')
-                      OR EXISTS (
-                          SELECT 1 FROM org_teams t
-                          JOIN org_team_members tm ON tm.team_id = t.id
-                          WHERE t.project_id = p.id
-                            AND LOWER(tm.Email) = LOWER(sp.Email)
-                            AND LOWER(COALESCE(t.status, '')) IN ('completed', 'complete', 'done')
-                      )
-                  )
+                  AND (LOWER(sp.status) = 'completed' OR LOWER(p.status) = 'completed')
                 ORDER BY sp.student_project_id DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->bind_param('s', $email);
@@ -313,7 +323,6 @@ final class StudentPortfolioRepository
             $row['project_status'] = $row['student_status'] ?: $row['original_status'];
             $row['repository_url'] = null;
             $row['project_image'] = null;
-            $row['team_id'] = (int) ($row['team_id'] ?? 0);
         }
         unset($row);
         return $rows;
@@ -321,13 +330,9 @@ final class StudentPortfolioRepository
 
     public function editInternalPresentation(string $email, int $id, string $title, string $description): void
     {
-        $title = trim($title);
-        $description = trim($description);
-        $titleLength = function_exists('mb_strlen') ? mb_strlen($title) : strlen($title);
-        $descriptionLength = function_exists('mb_strlen') ? mb_strlen($description) : strlen($description);
-        if ($title === '' || $titleLength > 150 || $descriptionLength > 10000) {
-            throw new InvalidArgumentException('Enter a title (up to 150 characters) and a shorter description.');
-        }
+        $title = $this->validateMeaningfulText($title, 'Portfolio title', 2, 150);
+        $description = $this->validateMeaningfulText($description, 'Portfolio description', 10, 10000);
+
         $stmt = $this->db->prepare('SELECT 1 FROM student_projects WHERE student_project_id = ? AND Email = ?');
         $stmt->bind_param('is', $id, $email);
         $stmt->execute();
@@ -364,9 +369,10 @@ final class StudentPortfolioRepository
 
     public function certificates(string $email): array
     {
-        $stmt = $this->db->prepare('SELECT certificate_id, certificate_name, issuer, certificate_file,
-            issue_date, expiration_date, credential_id, credential_url
-            FROM certificates WHERE Email = ? ORDER BY certificate_id DESC');
+        $expCol = $this->hasExpirationDate ? "expiration_date," : "NULL AS expiration_date,";
+        $stmt = $this->db->prepare("SELECT certificate_id, certificate_name, issuer, certificate_file,
+            issue_date, {$expCol} credential_id, credential_url
+            FROM certificates WHERE Email = ? ORDER BY certificate_id DESC");
         $stmt->bind_param('s', $email);
         $stmt->execute();
         $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -398,53 +404,71 @@ final class StudentPortfolioRepository
 
     public function saveCertificate(string $email, array $data, ?int $id = null): int
     {
-        $name = trim((string) ($data['certificate_name'] ?? ''));
-        $issuer = trim((string) ($data['issuer'] ?? ''));
+        $name = $this->validateMeaningfulText((string) ($data['certificate_name'] ?? ''), 'Certificate Name', 2, 150);
+        $issuer = $this->validateMeaningfulText((string) ($data['issuer'] ?? ''), 'Issuing Organization', 2, 150);
         $issue = trim((string) ($data['issue_date'] ?? '')) ?: null;
         $expiration = trim((string) ($data['expiration_date'] ?? '')) ?: null;
         $credentialId = trim((string) ($data['credential_id'] ?? ''));
         $url = trim((string) ($data['credential_url'] ?? ''));
         $file = trim((string) ($data['certificate_file'] ?? '')) ?: null;
-        
-        if (strlen($name) < 2 || strlen($name) > 150) {
-            throw new InvalidArgumentException('Enter a valid Certificate name.');
+        $skillsText = trim((string) ($data['skills'] ?? ''));
+
+        if ($credentialId !== '') {
+            if (strlen($credentialId) < 2 || strlen($credentialId) > 150) {
+                throw new InvalidArgumentException('Credential ID must be between 2 and 150 characters.');
+            }
+            if (!preg_match('/[A-Za-z]/u', $credentialId)) {
+                throw new InvalidArgumentException('Credential ID cannot contain only numbers or symbols.');
+            }
         }
 
-        if ($issue !== null && $expiration !== null && $expiration < $issue) {
-            throw new InvalidArgumentException('Expiration cannot be before issue date.');
+        if ($issue === null) {
+            throw new InvalidArgumentException('Issue Date is required.');
         }
-        
-        // Duplication Check
-        if ($id === null) {
-            $check = $this->db->prepare('SELECT certificate_id FROM certificates WHERE Email = ? AND LOWER(certificate_name) = LOWER(?)');
-            $check->bind_param('ss', $email, $name);
-            $check->execute();
-            if ($check->get_result()->num_rows > 0) {
-                $check->close();
-                throw new InvalidArgumentException('You have already added a certificate with this name.');
+
+        foreach ([$issue, $expiration] as $date) {
+            if ($date !== null && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || DateTimeImmutable::createFromFormat('!Y-m-d', $date)?->format('Y-m-d') !== $date)) {
+                throw new InvalidArgumentException('Invalid certificate date.');
             }
-            $check->close();
-        } else {
-            if (!$this->ownsCertificate($email, $id)) {
-                throw new RuntimeException('Certificate not found or access denied.');
+        }
+        if ($issue !== null && $expiration !== null && $expiration < $issue) {
+            throw new InvalidArgumentException('Expiration date cannot be before issue date.');
+        }
+        if (strlen($url) > 500 || ($url !== '' && (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)))) {
+            throw new InvalidArgumentException('Credential URL must be a valid HTTP(S) URL.');
+        }
+        if (strlen($skillsText) > 1500) {
+            throw new InvalidArgumentException('Skills field is too long.');
+        }
+
+        $skills = [];
+        foreach (explode(',', $skillsText) as $skill) {
+            $skill = trim($skill);
+            if ($skill === '') {
+                continue;
             }
-            $check = $this->db->prepare('SELECT certificate_id FROM certificates WHERE Email = ? AND LOWER(certificate_name) = LOWER(?) AND certificate_id != ?');
-            $check->bind_param('ssi', $email, $name, $id);
-            $check->execute();
-            if ($check->get_result()->num_rows > 0) {
-                $check->close();
-                throw new InvalidArgumentException('Another certificate with this name already exists in your portfolio.');
-            }
-            $check->close();
+            $skill = $this->validateSkillOrTechnologyTag($skill, 'Skill');
+            $skills[strtolower($skill)] = $skill;
+        }
+
+        if ($id !== null && !$this->ownsCertificate($email, $id)) {
+            throw new RuntimeException('Certificate not found or access denied.');
         }
 
         $this->db->begin_transaction();
         try {
             if ($id === null) {
-                $stmt = $this->db->prepare('INSERT INTO certificates
-                    (Email, certificate_name, issuer, certificate_file, issue_date, expiration_date, credential_id, credential_url)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-                $stmt->bind_param('ssssssss', $email, $name, $issuer, $file, $issue, $expiration, $credentialId, $url);
+                if ($this->hasExpirationDate) {
+                    $stmt = $this->db->prepare('INSERT INTO certificates
+                        (Email, certificate_name, issuer, certificate_file, issue_date, expiration_date, credential_id, credential_url)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+                    $stmt->bind_param('ssssssss', $email, $name, $issuer, $file, $issue, $expiration, $credentialId, $url);
+                } else {
+                    $stmt = $this->db->prepare('INSERT INTO certificates
+                        (Email, certificate_name, issuer, certificate_file, issue_date, credential_id, credential_url)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)');
+                    $stmt->bind_param('sssssss', $email, $name, $issuer, $file, $issue, $credentialId, $url);
+                }
                 $stmt->execute();
                 $id = (int) $this->db->insert_id;
             } else {
@@ -454,7 +478,7 @@ final class StudentPortfolioRepository
                     $stmtOld->execute();
                     $oldFile = $stmtOld->get_result()->fetch_column();
                     $stmtOld->close();
-                    
+
                     if (!empty($oldFile) && $oldFile !== $file) {
                         $oldPath = __DIR__ . '/../../' . $oldFile;
                         if (is_file($oldPath)) {
@@ -463,13 +487,36 @@ final class StudentPortfolioRepository
                     }
                 }
 
-                $stmt = $this->db->prepare('UPDATE certificates SET certificate_name = ?, issuer = ?,
-                    certificate_file = COALESCE(?, certificate_file), issue_date = ?, expiration_date = ?,
-                    credential_id = ?, credential_url = ? WHERE certificate_id = ? AND Email = ?');
-                $stmt->bind_param('sssssssis', $name, $issuer, $file, $issue, $expiration, $credentialId, $url, $id, $email);
+                if ($this->hasExpirationDate) {
+                    $stmt = $this->db->prepare('UPDATE certificates SET certificate_name = ?, issuer = ?,
+                        certificate_file = COALESCE(?, certificate_file), issue_date = ?, expiration_date = ?,
+                        credential_id = ?, credential_url = ? WHERE certificate_id = ? AND Email = ?');
+                    $stmt->bind_param('sssssssis', $name, $issuer, $file, $issue, $expiration, $credentialId, $url, $id, $email);
+                } else {
+                    $stmt = $this->db->prepare('UPDATE certificates SET certificate_name = ?, issuer = ?,
+                        certificate_file = COALESCE(?, certificate_file), issue_date = ?,
+                        credential_id = ?, credential_url = ? WHERE certificate_id = ? AND Email = ?');
+                    $stmt->bind_param('ssssssis', $name, $issuer, $file, $issue, $credentialId, $url, $id, $email);
+                }
                 $stmt->execute();
             }
             $stmt->close();
+
+            $skillsTableCheck = $this->db->query("SHOW TABLES LIKE 'student_certificate_skills'");
+            if ($skillsTableCheck && $skillsTableCheck->num_rows > 0) {
+                $clear = $this->db->prepare('DELETE FROM student_certificate_skills WHERE certificate_id = ?');
+                $clear->bind_param('i', $id);
+                $clear->execute();
+                $clear->close();
+                if ($skills) {
+                    $insert = $this->db->prepare('INSERT INTO student_certificate_skills (certificate_id, skill_name) VALUES (?, ?)');
+                    foreach ($skills as $skill) {
+                        $insert->bind_param('is', $id, $skill);
+                        $insert->execute();
+                    }
+                    $insert->close();
+                }
+            }
             $this->db->commit();
             return $id;
         } catch (Throwable $exception) {
@@ -518,31 +565,31 @@ final class StudentPortfolioRepository
 
     public function feedbacks(string $email): array
     {
-        $rows = [];
-        try {
-            $sql = "SELECT pf.id, pf.rating, pf.summary AS feedback_text, pf.created_at,
-                           COALESCE(tm.role, 'Team Member') AS role,
-                           COALESCE(org.Name, 'Organization') AS company,
-                           COALESCE(p.title, 'SkillBridge Project') AS project_title,
-                           org.logo AS company_logo
-                    FROM project_feedback pf
-                    INNER JOIN org_teams t ON t.id = pf.team_id
-                    INNER JOIN org_team_members tm ON tm.team_id = t.id
-                    INNER JOIN projects p ON p.id = t.project_id
-                    LEFT JOIN organization org ON org.Email = p.organization_email
-                    WHERE LOWER(TRIM(tm.Email)) = LOWER(TRIM(?))
-                    ORDER BY pf.created_at DESC, pf.id DESC";
-            
-            $stmt = $this->db->prepare($sql);
-            if ($stmt) {
-                $stmt->bind_param('s', $email);
-                $stmt->execute();
-                $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-                $stmt->close();
-            }
-        } catch (Throwable $e) {
-            error_log('Feedback query error: ' . $e->getMessage());
+        $tableCheck = $this->db->query("SHOW TABLES LIKE 'project_feedback'");
+        if (!$tableCheck || $tableCheck->num_rows === 0) {
+            return [];
         }
+
+        $sql = "SELECT pf.id, pf.rating, pf.summary AS feedback_text, pf.created_at,
+                       p.title AS project_title, org.Name AS company, org.logo AS company_logo,
+                       COALESCE(otm.role, sp.role, 'Team Member') AS role
+                FROM project_feedback pf
+                INNER JOIN org_teams ot ON ot.id = pf.team_id
+                INNER JOIN projects p ON p.id = ot.project_id
+                LEFT JOIN organization org ON org.Email = p.organization_email
+                LEFT JOIN org_team_members otm ON otm.team_id = ot.id AND LOWER(TRIM(otm.Email)) = LOWER(TRIM(?))
+                LEFT JOIN student_projects sp ON sp.project_id = p.id AND LOWER(TRIM(sp.Email)) = LOWER(TRIM(?))
+                WHERE otm.Email IS NOT NULL OR sp.Email IS NOT NULL
+                ORDER BY pf.created_at DESC, pf.id DESC";
+
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            return [];
+        }
+        $stmt->bind_param('ss', $email, $email);
+        $stmt->execute();
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
         return $rows;
     }
 }

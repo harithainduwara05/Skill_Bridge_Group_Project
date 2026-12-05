@@ -24,8 +24,8 @@ $oldVisibility = $old['visibility'] ?? 'Public';
 // deadline picker: from tomorrow to 1 year from today
 $deadlineMin = date('Y-m-d', strtotime('+1 day'));
 $deadlineMax = date('Y-m-d', strtotime('+1 year'));
-include "../../Includes/org_sidebar.php";
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_sidebar/org_sidebar.php";
+include "../../Includes/actor_layout/actor_header.php";
 
 ?>
 
@@ -235,4 +235,4 @@ include "../../Includes/dash_header.php";
 <script src="../../Assets/JS/Organization/post-project.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Organization/post-project.js') ?>"></script>
 <script src="../../Assets/JS/Organization/project-validation.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Organization/project-validation.js') ?>"></script>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

@@ -8,7 +8,7 @@ require_once __DIR__ . "/Components/Common/AdminInit.php";
 
 <link rel="stylesheet" href="../../Assets/CSS/Admin/usermanagement.css">
 <?php
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
@@ -92,4 +92,4 @@ include "../../Includes/dash_header.php";
 </script>
 <script src="../../Assets/JS/Admin/usermanagement.js"></script>
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

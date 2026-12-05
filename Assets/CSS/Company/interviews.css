@@ -200,80 +200,113 @@
 ========================================================= */
 
 .interviews-toolbar {
-    padding: 15px 20px;
+    padding: 14px 18px;
     background: #ffffff;
-    border: 1px solid #e0e6ee;
+    border: 1px solid #e2e8f0;
     border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 15px;
+    flex-wrap: wrap;
+    gap: 12px;
     margin-bottom: 22px;
-    box-shadow: 0 4px 14px rgba(17, 42, 79, 0.025);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .interviews-search {
     position: relative;
-    width: 430px;
-    max-width: 100%;
+    flex: 1 1 240px;
+    min-width: 210px;
     display: flex;
     align-items: center;
 }
 
 .interviews-search .material-symbols-outlined {
     position: absolute;
-    left: 15px;
+    left: 12px;
     top: 50%;
     transform: translateY(-50%);
-    color: #8390a4;
-    font-size: 21px;
+    color: #94a3b8;
+    font-size: 18px;
     pointer-events: none;
 }
 
 .interviews-search input {
     width: 100%;
-    min-height: 45px;
-    padding: 10px 15px 10px 46px;
-    border: 1px solid #d7dfea;
+    height: 40px;
+    padding: 0 14px 0 36px;
+    border: 1px solid #cbd5e1;
     border-radius: 8px;
-    background: #ffffff;
-    color: #293445;
+    background: #f8fafc;
+    color: #1e293b;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13px;
     outline: none;
-    transition: all 0.15s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
     box-sizing: border-box;
 }
 
 .interviews-search input:focus {
-    border-color: #4569aa;
-    box-shadow: 0 0 0 3px rgba(69, 105, 170, 0.08);
+    background: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .interviews-filters {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+    flex-wrap: wrap;
 }
 
 .interviews-filters select {
-    min-width: 130px;
-    min-height: 45px;
-    padding: 0 14px;
-    border: 1px solid #d7dfea;
+    min-width: 145px;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #cbd5e1;
     border-radius: 8px;
-    background: #ffffff;
-    color: #394457;
+    background: #f8fafc;
+    color: #1e293b;
     font-family: inherit;
     font-size: 13px;
     outline: none;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .interviews-filters select:focus {
-    border-color: #4569aa;
-    box-shadow: 0 0 0 3px rgba(69, 105, 170, 0.08);
+    background: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.interviews-reset-btn {
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #475569;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.interviews-reset-btn .material-symbols-outlined {
+    font-size: 17px;
+}
+
+.interviews-reset-btn:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+    border-color: #94a3b8;
 }
 
 /* =========================================================
@@ -465,9 +498,175 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
+    white-space: nowrap;
+    line-height: 1;
     color: #ffffff;
     font-size: 12px;
     font-weight: 700;
+}
+
+.interview-flash-message {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    z-index: 100001;
+    width: min(440px, calc(100vw - 48px));
+    padding: 13px 14px 13px 16px;
+    border: 1px solid;
+    border-radius: 8px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+}
+
+.interview-flash-message.success {
+    color: #166534;
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+}
+
+.interview-flash-message.error {
+    color: #991b1b;
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.interview-toast-close {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    color: inherit;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.interview-toast-close:hover {
+    background: rgba(15, 23, 42, 0.07);
+}
+
+.interview-toast-close .material-symbols-outlined {
+    font-size: 18px;
+}
+
+.reopen-confirm-modal {
+    max-width: 500px;
+}
+
+.reopen-confirm-content {
+    padding: 8px 26px 24px;
+    text-align: center;
+}
+
+.reopen-confirm-icon {
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    color: #ad5a00;
+    background: #fff7ed;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.reopen-confirm-icon .material-symbols-outlined {
+    font-size: 28px;
+}
+
+.reopen-candidate-line {
+    margin: 0 0 14px;
+    color: #657083;
+    font-size: 14px;
+}
+
+.reopen-candidate-line strong {
+    color: #092746;
+}
+
+.reopen-status-change {
+    margin: 0 auto 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.reopen-status-change strong {
+    color: #166534;
+}
+
+.reopen-status-change .material-symbols-outlined {
+    font-size: 18px;
+}
+
+#reopenInterviewExplanation {
+    margin: 0;
+    color: #657083;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+#confirmReopenInterviewBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+}
+
+#confirmReopenInterviewBtn .material-symbols-outlined {
+    font-size: 18px;
+}
+
+#reopenInterviewModal :focus-visible,
+.interview-toast-close:focus-visible {
+    outline: 3px solid #315f95;
+    outline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+    .interview-flash-message {
+        top: 12px;
+        right: 12px;
+        width: calc(100vw - 24px);
+    }
+
+    .reopen-confirm-content {
+        padding: 4px 20px 20px;
+    }
+
+    #reopenInterviewModal .interview-modal-header {
+        padding: 20px 20px 16px;
+        gap: 12px;
+    }
+
+    #reopenInterviewModal .interview-modal-header h2 {
+        font-size: 21px;
+    }
+
+    #reopenInterviewModal .modal-footer {
+        padding: 16px 20px 20px;
+        flex-wrap: wrap;
+    }
+
+    #reopenInterviewModal .modal-footer > button {
+        flex: 1 1 100%;
+    }
+
+    .reopen-status-change {
+        flex-wrap: wrap;
+    }
 }
 
 .avatar-one {
@@ -697,6 +896,11 @@
     background: #ffffff;
 }
 
+.pagination-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 
 /* =========================================================
    MODAL OVERLAY
@@ -920,6 +1124,8 @@
 .detail-item strong {
     color: #15314e;
     font-size: 14px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
 }
 
 

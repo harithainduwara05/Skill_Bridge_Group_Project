@@ -52,8 +52,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_contact'])) {
     }
 }
 
-$page_css = "Assets/CSS/contact.css";
-include '../Includes/header.php';
+$page_css = "Assets/CSS/LandingPage/contact.css";
+include '../Includes/landing_layout/landing_header.php';
 ?>
 
 <div class="contact-header">
@@ -167,4 +167,4 @@ include '../Includes/header.php';
     </div>
 </div>
 
-<?php include '../Includes/footer.php'; ?>
+<?php include '../Includes/landing_layout/landing_footer.php'; ?>

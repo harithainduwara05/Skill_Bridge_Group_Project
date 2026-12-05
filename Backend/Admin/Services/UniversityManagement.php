@@ -20,15 +20,21 @@ class UniversityManagement extends AdminDB
             SELECT 
                 ue.University AS 'UNIVERSITY NAME', 
                 COUNT(DISTINCT s.Email) AS 'STUDENTS',
-                (SELECT COUNT(DISTINCT sp.project_id) 
-                 FROM student_projects sp 
-                 INNER JOIN student st ON sp.Email = st.Email 
-                 WHERE (st.domain = ue.emailEx OR st.University = ue.University) AND sp.status = 'Active') AS 'ACTIVE PROJECTS', 
-                ue.Status AS 'status'
+                COUNT(DISTINCT CASE 
+                    WHEN LOWER(COALESCE(sp.status, '')) IN ('in progress', 'inprogress', 'active', 'ontrack') 
+                    THEN sp.project_id 
+                END) AS 'ACTIVE PROJECTS',
+                COUNT(DISTINCT CASE 
+                    WHEN LOWER(COALESCE(sp.status, '')) IN ('completed', 'complete', 'done') 
+                    THEN sp.project_id 
+                END) AS 'COMPLETED PROJECTS',
+                COUNT(DISTINCT sp.project_id) AS 'TOTAL PROJECTS',
+                MAX(ue.Status) AS 'status'
             FROM universityemails ue
             INNER JOIN student s ON (s.domain = ue.emailEx OR s.University = ue.University)
-            GROUP BY ue.University, ue.Status, ue.emailEx
-            ORDER BY `ACTIVE PROJECTS` DESC
+            LEFT JOIN student_projects sp ON sp.Email = s.Email
+            GROUP BY ue.University
+            ORDER BY `ACTIVE PROJECTS` DESC, `STUDENTS` DESC, ue.University ASC
         ";
         return $this->runQuery($sql)->fetch_all(MYSQLI_ASSOC);
     }

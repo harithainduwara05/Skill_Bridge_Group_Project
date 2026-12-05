@@ -11,8 +11,8 @@ require_once __DIR__ . "/../../Backend/Organization/manage_projects.php";
 // ?v=<file time> makes the browser load the NEW css every time the file changes (no old cached colours)
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Organization/manage_projects.css?v='
            . filemtime(__DIR__ . '/../../Assets/CSS/Organization/manage_projects.css') . '">';
-include "../../Includes/org_sidebar.php";
-include "../../Includes/dash_header.php";
+include "../../Includes/actor_sidebar/org_sidebar.php";
+include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
@@ -657,4 +657,4 @@ include "../../Includes/dash_header.php";
 <script src="../../Assets/JS/Organization/manage_projects.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Organization/manage_projects.js') ?>"></script>
 
 
-<?php include "../../Includes/dash_footer.php"; ?>
+<?php include "../../Includes/actor_layout/actor_footer.php"; ?>

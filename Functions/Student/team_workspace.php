@@ -46,8 +46,8 @@ $pageTitle = 'Team Workspace | SkillBridge';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Organization/teams.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Organization/teams.css') . '">'
            . '<link rel="stylesheet" href="../../Assets/CSS/flash-toast.css">'   // the small messages after an action
            . '<link rel="stylesheet" href="../../Assets/CSS/Student/team_workspace.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Student/team_workspace.css') . '">';
-include __DIR__ . '/../../Includes/student_sidebar.php';
-include __DIR__ . '/../../Includes/dash_header.php';
+include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
+include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 ?>
 <main class="content">
     <section class="tw-page" id="twPage">
@@ -241,4 +241,4 @@ include __DIR__ . '/../../Includes/dash_header.php';
     const WS_DATA = <?= json_encode($wsData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 </script>
 <script src="../../Assets/JS/Student/team_workspace.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Student/team_workspace.js') ?>"></script>
-<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
+<?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>

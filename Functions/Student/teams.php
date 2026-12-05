@@ -16,8 +16,8 @@ $completedTeams = array_filter($teams, static fn($team) => in_array(strtolower((
 
 $pageTitle = 'My Teams | SkillBridge';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/teams.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Student/teams.css') . '">';
-include __DIR__ . '/../../Includes/student_sidebar.php';
-include __DIR__ . '/../../Includes/dash_header.php';
+include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
+include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 ?>
 <main class="content teams-page">
     <section class="teams-header">
@@ -155,4 +155,4 @@ include __DIR__ . '/../../Includes/dash_header.php';
     </section>
 </main>
 <script src="../../Assets/JS/Student/teams.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Student/teams.js') ?>"></script>
-<?php include __DIR__ . '/../../Includes/dash_footer.php'; ?>
+<?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>
