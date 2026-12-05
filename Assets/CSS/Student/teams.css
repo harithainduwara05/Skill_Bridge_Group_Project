@@ -1022,3 +1022,8 @@
     opacity: 1;
     transform: translateY(0);
 }
+
+/* the dashboard's small bars are 90px wide (Assets/CSS/dashboard.css); a team card's bar uses the card's width */
+.student-team-card .progress-bar { width: 100%; }
+/* what is happening with the team now (same steps as the organization's Teams page) */
+.team-stage { margin: 8px 0 0; font-size: 12px; font-weight: 600; color: #475569; }
