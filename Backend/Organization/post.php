@@ -11,6 +11,7 @@ orgHandleAddCategory($conn);   // "+ Add a new category" (answers with JSON)
 
 $user = current_user();
 $categories = orgCategories($conn);   // [category_id => name] for the Category dropdown
+$skillNames = orgSkillNames($conn);   // suggestions for Required Skills
 
 $flash  = null;
 $errors = [];   // field name => error message (shown under each field)
@@ -100,12 +101,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'expected_outcomes' => $expected_outcomes, 'difficulty' => $difficulty,
         'duration_weeks' => $duration_weeks, 'students_required' => $students_raw,
         'preferred_year' => $preferred_year, 'deadline' => $deadline, 'visibility' => $visibility,
-    ], $isDraft, ['categories' => array_values($categories)]);
+    ], $isDraft, [
+        'categories'   => array_values($categories),
+        'taken_titles' => orgTakenTitles($conn, $user['email']),
+    ]);
 
     // clean skills list: ['React', 'Python'] (no empty / duplicate skills)
     $skills            = cleanSkills($keywords);
     $keywords          = implode(', ', $skills);
-    $students_required = $students_raw !== '' ? (int)$students_raw : 1;   // draft without a number -> 1
+    $students_required = $students_raw !== '' ? (int)$students_raw : 2;   // draft without a number -> 2 (smallest team)
     $durationWeeks     = $duration_weeks !== '' ? (int)$duration_weeks : null;
     $categoryId        = $category !== '' ? orgCategoryId($conn, $category) : null;
     $deadlineDb        = $deadline !== '' ? $deadline : null;             // DATE column
