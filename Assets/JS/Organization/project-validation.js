@@ -28,6 +28,27 @@ document.addEventListener('DOMContentLoaded', function () {
         return /^\d+$/.test(text);
     }
 
+    // the same rules as textProblem() / skillProblem() in project_validation.php
+    const count = (text, re) => (text.match(re) || []).length;
+    function textProblem(text, label, minWords) {
+        if (!/^[A-Za-z]/.test(text)) return label + ' must start with an English letter.';
+        if (count(text, /[A-Za-z]/g) * 2 < count(text, /\S/g) || !/[A-Za-z]{3,}/.test(text))
+            return label + ' must be in English words, not mostly numbers or symbols.';
+        if (/([A-Za-z])\1\1/i.test(text)) return label + ' has the same letter 3 times in a row. Please check the spelling.';
+        if (count(text, /[A-Za-z]{2,}/g) < minWords) return label + ' must have at least ' + minWords + ' words.';
+        return '';
+    }
+    function skillProblem(skill) {
+        if (skill.length > 30) return 'Each skill can have up to 30 characters.';
+        if (!/^[A-Za-z][A-Za-z0-9 .+#\/\-]*$/.test(skill))
+            return '"' + skill + '": a skill must start with an English letter and use only letters, numbers, spaces and . + # / -';
+        // SQL, AWS, C#, ESP32 (all capitals) or MySQL, GraphQL (2 or more capitals)
+        const abbreviation = /^[A-Z][A-Z0-9 .+#\/\-]*$/.test(skill) || count(skill, /[A-Z]/g) >= 2;
+        if ((skill.length < 2 && !abbreviation) || /^([A-Za-z])\1+$/i.test(skill) || (!abbreviation && !/[aeiou]/i.test(skill)))
+            return '"' + skill + '" is not a skill name. Use a real skill (e.g. React, Python) or an abbreviation in capitals (e.g. SQL, AWS).';
+        return '';
+    }
+
     // Draft = "Save Draft" button on Post Project, or status "Draft" on Edit Project
     function isDraft(submitter) {
         if (submitter && submitter.value === 'draft') return true;
@@ -41,8 +62,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // ---- Title (required also for a draft) ----
         const title = val('title');
         if (title === '') errors.title = 'Project title is required.';
-        else if (title.length < 3 || title.length > 80) errors.title = 'Title must be 3 to 80 characters.';
-        else if (!/\p{L}/u.test(title)) errors.title = 'Title must have letters, not only numbers or symbols.';
+        else if (textProblem(title, 'Title', 1)) errors.title = textProblem(title, 'Title', 1);
+        else if (title.length < 5 || title.length > 80) errors.title = 'Title must be 5 to 80 characters.';
 
         // ---- Category ----
         if (val('category') === '' && !draft) errors.category = 'Please select a category.';
@@ -53,8 +74,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!draft) errors.keywords = 'Add at least one required skill.';
         } else if (skills.length > 10) {
             errors.keywords = 'You can add up to 10 skills.';
-        } else if (skills.some(s => s.length > 30)) {
-            errors.keywords = 'Each skill can have up to 30 characters.';
+        } else if (skills.some(s => skillProblem(s))) {
+            errors.keywords = skillProblem(skills.find(s => skillProblem(s)));
         } else if (skills.join(', ').length > 255) {
             errors.keywords = 'The skills list is too long. Remove a few skills.';
         }
@@ -63,17 +84,22 @@ document.addEventListener('DOMContentLoaded', function () {
         const desc = val('description');
         if (desc === '') {
             if (!draft) errors.description = 'Project description is required.';
-        } else if (desc.length < 3) {
-            errors.description = 'Description must have at least 3 characters.';
+        } else if (desc.length < 30) {
+            errors.description = 'Description must have at least 30 characters (now ' + desc.length + ').';
         } else if (desc.length > 3000) {
             errors.description = 'Description can have up to 3000 characters.';
-        } else if (!/\p{L}/u.test(desc)) {
-            errors.description = 'Description must have words, not only numbers or symbols.';
+        } else if (textProblem(desc, 'Description', 5)) {
+            errors.description = textProblem(desc, 'Description', 5);
         }
 
         // ---- Optional long texts ----
-        if (val('learning_objectives').length > 1500) errors.learning_objectives = 'Learning objectives can have up to 1500 characters.';
-        if (val('expected_outcomes').length > 1500) errors.expected_outcomes = 'Expected outcomes can have up to 1500 characters.';
+        // (optional: checked only when filled)
+        [['learning_objectives', 'Learning objectives'], ['expected_outcomes', 'Expected outcomes']].forEach(function ([field, label]) {
+            const text = val(field);
+            if (text === '') return;
+            if (text.length < 10 || text.length > 1500) errors[field] = label + ' must be 10 to 1500 characters.';
+            else if (textProblem(text, label, 3)) errors[field] = textProblem(text, label, 3);
+        });
 
         // ---- Duration: 1 - 52 weeks ----
         const weeks = val('duration_weeks');
@@ -83,14 +109,14 @@ document.addEventListener('DOMContentLoaded', function () {
             errors.duration_weeks = 'Enter a whole number of weeks from 1 to 52.';
         }
 
-        // ---- Students Required: 1 - 10 (Edit: not less than the current team) ----
+        // ---- Students Required: 2 - 10, a team (Edit: not less than the current team) ----
         const studentsInput = form.querySelector('[name="students_required"]');
-        const minStudents = Math.max(1, parseInt(studentsInput && studentsInput.dataset.min, 10) || 1);
+        const minStudents = Math.max(2, parseInt(studentsInput && studentsInput.dataset.min, 10) || 0);
         const students = val('students_required');
         if (students === '') {
             if (!draft) errors.students_required = 'Number of students is required.';
-        } else if (!isWholeNumber(students) || +students < 1 || +students > 10) {
-            errors.students_required = 'Enter a whole number from 1 to 10.';
+        } else if (!isWholeNumber(students) || +students < 2 || +students > 10) {
+            errors.students_required = 'A project needs a team: enter a whole number from 2 to 10.';
         } else if (+students < minStudents) {
             errors.students_required = minStudents + " students are already in the team, so it can't be less than " + minStudents + '.';
         }
@@ -109,6 +135,10 @@ document.addEventListener('DOMContentLoaded', function () {
             nextYear.setFullYear(today.getFullYear() + 1);
             if (deadline <= ymd(today)) errors.deadline = 'The deadline must be after today.';
             else if (deadline > ymd(nextYear)) errors.deadline = 'The deadline can be at most 1 year from today.';
+            // (Edit Project, Published: students already see the deadline, so only a later date)
+            else if (deadlineInput.dataset.extendOnly && deadlineInput.dataset.original && deadline < deadlineInput.dataset.original) {
+                errors.deadline = 'Students already see this deadline, so it can only be moved later (extended), not earlier.';
+            }
         }
 
         return errors;
@@ -141,6 +171,116 @@ document.addEventListener('DOMContentLoaded', function () {
             if (first) first.closest('.form-group').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
     });
+
+    // ---- checks while filling the form (like other sites) ----
+    // A field is checked when the user leaves it, and then again on every key press,
+    // so a mistake shows at once and goes away as soon as it is fixed.
+    const touched = new Set();
+    function showField(name) {
+        const box = form.querySelector('.field-error[data-for="' + name + '"]');
+        if (box) box.textContent = validate(checkedAsDraft !== null ? checkedAsDraft : isDraft(null))[name] || '';
+    }
+    form.addEventListener('focusout', function (e) {
+        const name = e.target.name || (e.target.id === 'chipInput' ? 'keywords' : '');
+        if (!name || !form.querySelector('.field-error[data-for="' + name + '"]')) return;
+        if (e.target.value.trim() === '' && !touched.has(name) && name !== 'keywords') return;  // only passed through
+        touched.add(name);
+        showField(name);
+    });
+    form.addEventListener('input', function (e) {
+        if (touched.has(e.target.name)) showField(e.target.name);
+    });
+    form.addEventListener('click', function (e) {               // a skill chip removed (x)
+        if (e.target.closest('.chip-remove') && touched.has('keywords')) setTimeout(function () { showField('keywords'); });
+    });
+
+    // characters typed / allowed, under the long texts ("23 / 3000 · at least 30")
+    [['title', 5, 80], ['description', 30, 3000], ['learning_objectives', 10, 1500], ['expected_outcomes', 10, 1500]].forEach(function ([name, min, max]) {
+        const input = form.querySelector('[name="' + name + '"]');
+        if (!input) return;
+        const counter = document.createElement('div');
+        counter.className = 'form-hint char-count';
+        counter.style.textAlign = 'right';
+        const update = function () {
+            const n = input.value.trim().length;
+            counter.textContent = n + ' / ' + max + (n > 0 && n < min ? ' · at least ' + min : '');
+            counter.style.color = n > 0 && n < min ? '#b45309' : '';
+        };
+        input.insertAdjacentElement('afterend', counter);
+        input.addEventListener('input', update);
+        update();
+    });
+
+    // ---- Required Skills ----
+    // While typing, up to 6 matching skill names are shown under the box (like other job sites);
+    // a suggestion is picked with a click or the arrow keys + Enter.
+    // The list's spelling is used ("java" -> "Java") and the skill is checked as soon as it is added.
+    const chipInput = document.getElementById('chipInput');
+    if (chipInput) {
+        const known = Array.from(document.querySelectorAll('#skillSuggestions option')).map(o => o.value);
+        const added = () => val('keywords').toLowerCase().split(',').map(s => s.trim());
+        const list = document.createElement('ul');
+        list.className = 'skill-suggest';
+        list.hidden = true;
+        chipInput.closest('.chip-input-box').insertAdjacentElement('afterend', list);
+        let active = -1;
+
+        function showSuggestions() {
+            const typed = chipInput.value.trim().toLowerCase();
+            const taken = added();
+            const matches = typed === '' ? [] : known
+                .filter(k => k.toLowerCase().includes(typed) && !taken.includes(k.toLowerCase()))
+                .sort((a, b) => b.toLowerCase().startsWith(typed) - a.toLowerCase().startsWith(typed))   // "Re..." first
+                .slice(0, 6);
+            active = -1;
+            list.innerHTML = matches.map(m => '<li></li>').join('');
+            list.querySelectorAll('li').forEach((li, i) => { li.textContent = matches[i]; });
+            list.hidden = matches.length === 0;
+        }
+        function pick(name) {                                      // put the name in the box and "press Enter"
+            chipInput.value = name;
+            list.hidden = true;
+            chipInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            chipInput.focus();
+        }
+        function mark(i) {
+            const items = list.querySelectorAll('li');
+            if (!items.length) return;
+            active = (i + items.length) % items.length;
+            items.forEach((li, n) => li.classList.toggle('active', n === active));
+        }
+
+        chipInput.addEventListener('input', showSuggestions);
+        chipInput.addEventListener('blur', function () { setTimeout(function () { list.hidden = true; }, 150); });
+        list.addEventListener('mousedown', function (e) {          // mousedown: before the box loses focus
+            const li = e.target.closest('li');
+            if (li) { e.preventDefault(); pick(li.textContent); }
+        });
+
+        form.addEventListener('keydown', function (e) {           // capture: runs before the chip is made
+            if (e.target !== chipInput) return;
+            if (!list.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                e.preventDefault();
+                mark(active + (e.key === 'ArrowDown' ? 1 : -1));
+                return;
+            }
+            if (e.key === 'Escape') { list.hidden = true; return; }
+            if (e.key !== 'Enter' && e.key !== ',') return;
+            if (!list.hidden && active >= 0) chipInput.value = list.querySelectorAll('li')[active].textContent;
+            const typed = chipInput.value.trim().toLowerCase();
+            const match = known.find(k => k.toLowerCase() === typed);
+            if (match) chipInput.value = match;                  // "PYTHON" / "python" -> "Python"
+            // the same skill in any capitals is added only once ("PYTHON" when Python is there)
+            const already = typed !== '' && added().includes(typed) ? chipInput.value.trim() : '';
+            list.hidden = true;
+            setTimeout(function () {
+                touched.add('keywords');
+                showField('keywords');
+                const box = form.querySelector('.field-error[data-for="keywords"]');
+                if (already && box && !box.textContent) box.textContent = '"' + already + '" is already added.';
+            });
+        }, true);
+    }
 
     // live re-check (typing, choosing, adding / removing a skill chip)
     ['input', 'change', 'click', 'keyup'].forEach(function (evt) {
@@ -190,7 +330,11 @@ document.addEventListener('DOMContentLoaded', function () {
     function check(name) {
         if (name.length < 2)  return 'Please enter at least 2 characters.';
         if (name.length > 40) return 'Please keep it to 40 characters or less.';
-        if (!/\p{L}/u.test(name)) return 'The category name must contain letters.';
+        // (the same rule as orgHandleAddCategory() in org_db.php)
+        const letters = (name.match(/[A-Za-z]/g) || []).length;
+        if (!/^[A-Za-z]/.test(name) || letters < 2 || letters * 2 < (name.match(/\S/g) || []).length
+            || /^([A-Za-z])\1+$/i.test(name) || (!/[aeiou]/i.test(name) && !/^[A-Z][A-Z0-9 &\/+.,()\-]*$/.test(name)))
+            return 'Please enter a real category name in English (e.g. Game Development, AI / ML).';
         if (!/^[\p{L}\p{N}][\p{L}\p{N} &\/+.,()\-]*$/u.test(name)) return 'Use only letters, numbers, spaces and & / + . , ( ) -';
         return '';
     }
