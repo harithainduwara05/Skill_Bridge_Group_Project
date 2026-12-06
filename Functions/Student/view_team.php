@@ -23,7 +23,7 @@ $report = twReport($conn, (int) $id);
 $isCompleted = strtolower((string) $team['status']) === 'completed';
 
 $pageTitle = 'View Team | SkillBridge';
-$extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/view_team.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/view_team.css') . '">';
+$extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/view_team.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Student/view_team.css') . '">';
 include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
 include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 ?>
@@ -45,7 +45,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
         <div class="team-progress-card">
             <h3>Project Progress</h3><strong><?= (int) $team['progress'] ?>%</strong>
             <div class="progress-track"><div style="width: <?= (int) $team['progress'] ?>%"></div></div>
-            <p><?= teamEsc(teamStatus((string) $team['status'])) ?></p>
+            <p><?= teamEsc(teamStage($conn, $team) ?: teamStatus((string) $team['status'])) ?></p>
         </div>
     </section>
     <nav class="team-tabs">

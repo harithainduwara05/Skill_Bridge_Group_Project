@@ -377,7 +377,7 @@
 .tw-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
 .tw-board-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .tw-board-head h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 18px; font-weight: 800; color: #0f3a66; }
-.tw-board-actions { display: flex; gap: 8px; }
+.tw-board-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .tw-select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font-family: inherit; font-size: 13px; color: #1f2937; }
 
 .tw-board { display: grid; grid-template-columns: repeat(4, minmax(170px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 4px; }
@@ -431,7 +431,7 @@
 .tw-send .material-symbols-outlined { font-size: 19px; }
 
 /* Task view = board full width, no chat.  Chat view = board + chat side panel */
-.tw-layout.tasks-only { grid-template-columns: 1fr; }
+.tw-layout.tasks-only { grid-template-columns: minmax(0, 1fr); }   /* minmax: the board scrolls sideways on a phone, not the page */
 .tw-layout.tasks-only .tw-chat { display: none; }
 #twChatToggle.on { background: #0f2a4a; border-color: #0f2a4a; color: #fff; }
 
@@ -469,7 +469,7 @@
 .tw-upload-err { font-size: 12.5px; color: #dc2626; margin-top: 8px; }
 .tw-upload-err:empty { display: none; }
 
-@media (max-width: 1150px) { .tw-layout { grid-template-columns: 1fr; } .tw-chat { position: static; height: 520px; } }
+@media (max-width: 1150px) { .tw-layout { grid-template-columns: minmax(0, 1fr); } .tw-chat { position: static; height: 520px; } }
 @media (max-width: 760px)  { .tw-assets-grid { grid-template-columns: 1fr; } }
 @media (max-width: 600px)  { .tw-page { padding: 12px 16px 24px; } .tw-progress-card { width: 100%; } .tw-board { grid-template-columns: repeat(4, 240px); } }
 

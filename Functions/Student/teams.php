@@ -36,11 +36,6 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
         <div class="team-stat-card"><div class="stat-icon orange"><i class="fa-solid fa-circle-check"></i></div><div><h3><?= count($completedTeams) ?></h3><p>Completed Teams</p></div></div>
     </section>
 
-    <section class="invitation-section">
-        <h2>Team Invitations</h2>
-        <div class="team-empty-state">No pending invitations.</div>
-    </section>
-
     <section class="active-team-section">
         <div class="section-title tm-head-bar">
             <h2>Team Workspaces</h2>
@@ -110,6 +105,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                     $deadlineTs = !empty($team['deadline']) ? (int) strtotime((string) $team['deadline']) : 0;
                     
                     $report = twReport($conn, (int) $team['id']);
+                    $stage = teamStage($conn, $team);
                     ?>
                     <article class="student-team-card"
                              data-state="<?= teamEsc($stateKey) ?>"
@@ -134,6 +130,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                         <div class="progress-area">
                             <div class="progress-label"><span>Project Progress</span><strong><?= (int) $team['progress'] ?>%</strong></div>
                             <div class="progress-bar"><div style="width: <?= (int) $team['progress'] ?>%"></div></div>
+                            <?php if ($stage !== ''): ?><p class="team-stage"><?= teamEsc($stage) ?></p><?php endif; ?>
                         </div>
                         <div class="deadline"><i class="fa-regular fa-calendar"></i> Deadline: <strong><?= teamEsc(teamDate($team['deadline'])) ?></strong></div>
                         <div class="card-buttons">
