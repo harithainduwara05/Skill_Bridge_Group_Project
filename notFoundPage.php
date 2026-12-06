@@ -5,6 +5,7 @@ $role=current_user()['role'] ??null;
 ?>
 <html>
     <head>
+        <link rel="icon" type="image/png" href="/Skill_Bridge_Group_Project/Assets/Images/logo.png" />
         <link rel="stylesheet" href="/Skill_Bridge_Group_Project/Assets/CSS/index.css" />
     </head>
     <body class='notfound'>

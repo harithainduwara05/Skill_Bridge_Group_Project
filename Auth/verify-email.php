@@ -68,6 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['code'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SkillBridge - Verify Email</title>
+    <link rel="icon" type="image/png" href="../Assets/Images/logo.png">
     <link rel="stylesheet" href="../Assets/CSS/Auth/verify-style.css">
 </head>
 

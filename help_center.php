@@ -238,6 +238,7 @@ if ($userRole === 'admin') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Help & Support Center - SkillBridge</title>
+    <link rel="icon" type="image/png" href="Assets/Images/logo.png">
 
     <!-- Google Fonts: Inter & Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

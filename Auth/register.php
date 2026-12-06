@@ -9,6 +9,7 @@ $facultyMap = fetchFacultyMap($conn);   // faculties from the database for the s
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SkillBridge - Create Account</title>
+  <link rel="icon" type="image/png" href="../Assets/Images/logo.png">
   <link rel="stylesheet" href="../Assets/CSS/Auth/register-style.css">
 </head>
 <body>
