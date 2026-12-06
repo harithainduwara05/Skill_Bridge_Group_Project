@@ -18,6 +18,7 @@ $base_url = ($request_directory && $request_directory === $landing_directory) ? 
     >
     <title>SkillBridge - University Student Collaboration & Internship Platform</title>
     <meta name="description" content="Bridge the gap between academic theory and industry reality. Join SkillBridge to collaborate on real-world software projects and secure top-tier internships.">
+    <link rel="icon" type="image/png" href="<?php echo $base_url; ?>Assets/Images/logo.png">
     <!-- Landing Page CSS -->
     <link
         rel="stylesheet"
