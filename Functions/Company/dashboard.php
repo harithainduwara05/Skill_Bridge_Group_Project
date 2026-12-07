@@ -40,16 +40,27 @@ function companyDashboardApplicationStatus(array $application)
 
 function companyDashboardInternshipStatus(array $internship)
 {
-    $storedStatus = strtolower(trim((string) ($internship['stored_status'] ?? '')));
-    $deadline = trim((string) ($internship['deadline_date'] ?? ''));
-    $today = (new DateTimeImmutable('today', new DateTimeZone('Asia/Colombo')))->format('Y-m-d');
-    $deadlineTimestamp = $deadline !== '' ? strtotime($deadline) : false;
-    $deadlineActive = $deadlineTimestamp !== false && date('Y-m-d', $deadlineTimestamp) >= $today;
-    if (in_array($storedStatus, ['active', 'closed', 'suspended', 'terminated'], true)) {
-        if ($storedStatus === 'active' && $deadlineActive) return 'Active';
-        return in_array($storedStatus, ['suspended', 'terminated'], true) ? ucfirst($storedStatus) : 'Closed';
+    $deadlineValue = $internship['deadline_date'] ?? $internship['deadline'] ?? '';
+    $deadline = $deadlineValue !== '' ? strtotime($deadlineValue) : false;
+    $deadlineExpired = $deadline !== false && $deadline < strtotime('today');
+    $companyStatus = strtolower(trim((string) ($internship['stored_status'] ?? $internship['company_status'] ?? '')));
+    $moderationStatus = strtolower(trim((string) ($internship['moderation_status'] ?? '')));
+
+    if (in_array($moderationStatus, ['suspended', 'terminated'], true)) {
+        $status = ucfirst($moderationStatus);
+    } elseif ($moderationStatus === 'active' && in_array($companyStatus, ['suspended', 'terminated'], true)) {
+        $status = $deadlineExpired ? 'Expired' : 'Active';
+    } elseif ($companyStatus === 'active') {
+        $status = $deadlineExpired ? 'Expired' : 'Active';
+    } elseif (in_array($companyStatus, ['closed', 'suspended', 'terminated'], true)) {
+        $status = ucfirst($companyStatus);
+    } elseif ($deadline !== false) {
+        $status = $deadlineExpired ? 'Expired' : 'Active';
+    } else {
+        $status = 'Closed';
     }
-    return $deadlineActive ? 'Active' : 'Closed';
+
+    return $status === 'Terminated' ? 'Revoked' : $status;
 }
 
 foreach ($recentApplications as &$application) $application['display_status'] = companyDashboardApplicationStatus($application);

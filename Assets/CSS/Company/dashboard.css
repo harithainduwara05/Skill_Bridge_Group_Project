@@ -489,9 +489,11 @@
 }
 
 .status-pill.internship-status-active { background: #dcfce7; color: #15803d; }
-.status-pill.internship-status-closed { background: #e2e8f0; color: #475569; }
+.status-pill.internship-status-closed,
+.status-pill.internship-status-expired { background: #e2e8f0; color: #475569; }
 .status-pill.internship-status-suspended { background: #fef3c7; color: #b45309; }
-.status-pill.internship-status-terminated { background: #fee2e2; color: #b91c1c; }
+.status-pill.internship-status-terminated,
+.status-pill.internship-status-revoked { background: #fee2e2; color: #b91c1c; }
 
 .dashboard-empty-state {
     display: flex;
