@@ -3,7 +3,7 @@ ob_start();
 
 include "../../Config/db.php";
 include "../../Session/Session.php";
-require_once "../../Backend/CompanyBackend.php";
+require_once "../../Backend/Company/CompanyBackend.php";
 
 require_role('company');
 

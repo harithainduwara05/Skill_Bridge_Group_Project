@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__ . '/../Config/env_loader.php';
+require_once __DIR__ . '/../../Config/env_loader.php';
 
 final class CompanySmtpService
 {

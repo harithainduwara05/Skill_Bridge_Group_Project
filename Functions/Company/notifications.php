@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../../Session/Session.php';
 require_role('company');
 require_once __DIR__ . '/../../Config/db.php';
-require_once __DIR__ . '/../../Backend/CompanyBackend.php';
+require_once __DIR__ . '/../../Backend/Company/CompanyBackend.php';
 
 $companyNotificationUser = current_user();
 $companyNotificationEmail = trim((string) ($companyNotificationUser['email'] ?? $companyNotificationUser['Email'] ?? ''));
