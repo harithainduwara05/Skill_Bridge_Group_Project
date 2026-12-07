@@ -1740,8 +1740,13 @@ class CompanyManager
         $this->conn->begin_transaction();
 
         try {
+            $updateOwnerEmail = trim((string) ($ownerEmail ?: $this->resolveCompanyEmailByName($companyName)));
+            $existingInternship = $this->getCompanyInternshipById($id, $updateOwnerEmail);
+            $existingStatus = strtolower(trim((string) (($existingInternship['moderation_status'] ?? '') ?: ($existingInternship['status'] ?? ''))));
+            $reactivationPending = strtolower(trim((string) ($existingInternship['reactivation_status'] ?? ''))) === 'requested';
+
             if ($this->internshipUsesNormalizedSchema()) {
-                $companyEmail = trim((string) ($ownerEmail ?: $this->resolveCompanyEmailByName($companyName)));
+                $companyEmail = $updateOwnerEmail;
                 if ($companyEmail === '') {
                     throw new Exception('Company not found.');
                 }
@@ -1866,12 +1871,70 @@ class CompanyManager
                 }
             }
 
+            if ($existingStatus === 'suspended' && !$reactivationPending
+                && !$this->markInternshipCorrectionsSaved($id, $companyName, $updateOwnerEmail)) {
+                throw new Exception('Unable to save the internship correction state.');
+            }
+
             $this->conn->commit();
             return true;
         } catch (Exception $exception) {
             $this->conn->rollback();
             return false;
         }
+    }
+
+    private function markInternshipCorrectionsSaved($id, $companyName, $companyEmail)
+    {
+        $hasLogTable = $this->tableExists('internship_moderation_logs');
+        $hasLogRequest = $hasLogTable && $this->columnExists('internship_moderation_logs', 'reactivation_status');
+        $hasCompanyRequest = $this->columnExists('internships', 'reactivation_status');
+        if (!$hasLogRequest && !$hasCompanyRequest) return false;
+
+        $isNormalized = $this->internshipUsesNormalizedSchema();
+        $requestOwner = $isNormalized ? $companyEmail : $companyName;
+
+        if ($hasLogRequest) {
+            if (!$this->columnExists('internship_moderation_logs', 'status')
+                || !$this->columnExists('internship_moderation_logs', 'id')
+                || !$this->columnExists('internship_moderation_logs', 'internship_id')) {
+                return false;
+            }
+
+            $ownerCheck = $isNormalized
+                ? 'EXISTS (SELECT 1 FROM internships i WHERE i.id = ? AND TRIM(i.company_email) = TRIM(?))'
+                : 'EXISTS (SELECT 1 FROM internships i WHERE i.id = ? AND TRIM(i.company) = TRIM(?))';
+            $stmt = $this->conn->prepare("UPDATE internship_moderation_logs
+                                          SET reactivation_status = 'Corrections Saved'
+                                          WHERE id = (
+                                              SELECT latest_id FROM (
+                                                  SELECT MAX(id) AS latest_id
+                                                  FROM internship_moderation_logs
+                                                  WHERE internship_id = ? AND LOWER(status) = 'suspended'
+                                              ) latest_suspension
+                                          )
+                                            AND LOWER(status) = 'suspended'
+                                            AND LOWER(TRIM(COALESCE(reactivation_status, ''))) <> 'requested'
+                                            AND {$ownerCheck}");
+            if (!$stmt) return false;
+            $stmt->bind_param('iis', $id, $id, $requestOwner);
+            if (!$stmt->execute()) return false;
+        }
+
+        if ($hasCompanyRequest) {
+            $ownerWhere = $isNormalized ? 'company_email = ?' : 'TRIM(company) = TRIM(?)';
+            $stmt = $this->conn->prepare("UPDATE internships
+                                          SET reactivation_status = 'Corrections Saved'
+                                          WHERE id = ?
+                                            AND {$ownerWhere}
+                                            AND LOWER(TRIM(COALESCE(reactivation_status, ''))) <> 'requested'");
+            if (!$stmt) return false;
+            $stmt->bind_param('is', $id, $requestOwner);
+            if (!$stmt->execute()) return false;
+        }
+
+        $saved = $this->getCompanyInternshipById($id, $companyEmail);
+        return strtolower(trim((string) ($saved['reactivation_status'] ?? ''))) === 'corrections saved';
     }
 
     public function deleteInternship(
@@ -1993,7 +2056,8 @@ class CompanyManager
             $read = $this->getCompanyInternshipById($id, $companyEmail);
             if (!$read) throw new Exception('Internship not found.');
             $status = strtolower(trim((string) (($read['moderation_status'] ?? '') ?: ($read['status'] ?? ''))));
-            if ($status !== 'suspended' || strtolower(trim((string) ($read['reactivation_status'] ?? ''))) === 'requested') {
+            $reactivationStatus = strtolower(trim((string) ($read['reactivation_status'] ?? '')));
+            if ($status !== 'suspended' || $reactivationStatus !== 'corrections saved') {
                 throw new Exception('Reactivation request is unavailable.');
             }
 
@@ -2002,7 +2066,7 @@ class CompanyManager
                 $ownerCheck = $this->internshipUsesNormalizedSchema()
                     ? 'EXISTS (SELECT 1 FROM internships i WHERE i.id = ? AND TRIM(i.company_email) = TRIM(?))'
                     : 'EXISTS (SELECT 1 FROM internships i INNER JOIN company c ON TRIM(c.Name) = TRIM(i.company) WHERE i.id = ? AND TRIM(c.Email) = TRIM(?))';
-                $stmt = $this->conn->prepare("UPDATE internship_moderation_logs SET reactivation_status = 'Requested' WHERE id = (SELECT latest_id FROM (SELECT MAX(id) AS latest_id FROM internship_moderation_logs WHERE internship_id = ?) latest_row) AND LOWER(status) = 'suspended' AND LOWER(TRIM(COALESCE(reactivation_status, ''))) <> 'requested' AND {$ownerCheck}");
+                $stmt = $this->conn->prepare("UPDATE internship_moderation_logs SET reactivation_status = 'Requested' WHERE id = (SELECT latest_id FROM (SELECT MAX(id) AS latest_id FROM internship_moderation_logs WHERE internship_id = ? AND LOWER(status) = 'suspended') latest_row) AND LOWER(status) = 'suspended' AND LOWER(TRIM(COALESCE(reactivation_status, ''))) = 'corrections saved' AND {$ownerCheck}");
                 if (!$stmt) throw new Exception('Unable to save reactivation request.');
                 $stmt->bind_param('iis', $id, $id, $companyEmail);
                 if (!$stmt->execute() || $stmt->affected_rows !== 1) throw new Exception('Reactivation request is unavailable.');
@@ -2010,12 +2074,12 @@ class CompanyManager
             if ($hasCompanyRequest) {
                 $isNormalized = $this->internshipUsesNormalizedSchema();
                 $ownerWhere = $isNormalized ? 'company_email = ?' : 'TRIM(company) = TRIM(?)';
-                $pendingGuard = $hasLogRequest ? '' : " AND LOWER(TRIM(COALESCE(reactivation_status, ''))) <> 'requested'";
-                $stmt = $this->conn->prepare("UPDATE internships SET reactivation_status = 'Requested' WHERE id = ? AND {$ownerWhere}{$pendingGuard}");
+                $companyStatusGuard = (!$hasLogRequest && $hasCompanyStatus) ? " AND LOWER(status) = 'suspended'" : '';
+                $stmt = $this->conn->prepare("UPDATE internships SET reactivation_status = 'Requested' WHERE id = ? AND {$ownerWhere} AND LOWER(TRIM(COALESCE(reactivation_status, ''))) = 'corrections saved'{$companyStatusGuard}");
                 if (!$stmt) throw new Exception('Unable to save reactivation request.');
                 $requestOwner = $isNormalized ? $companyEmail : $companyName;
                 $stmt->bind_param('is', $id, $requestOwner);
-                if (!$stmt->execute() || (!$hasLogRequest && $stmt->affected_rows !== 1)) throw new Exception('Unable to save reactivation request.');
+                if (!$stmt->execute() || $stmt->affected_rows !== 1) throw new Exception('Unable to save reactivation request.');
             }
             $this->conn->commit();
             return true;
