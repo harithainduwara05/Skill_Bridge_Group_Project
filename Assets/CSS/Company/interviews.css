@@ -54,6 +54,7 @@
     cursor: pointer;
     box-shadow: 0 5px 14px rgba(173, 90, 0, 0.18);
     transition: 0.2s ease;
+    text-decoration: none;
 }
 
 .schedule-interview-btn:hover {
@@ -63,6 +64,11 @@
 
 .schedule-interview-btn .material-symbols-outlined {
     font-size: 21px;
+}
+
+.schedule-interview-btn:focus-visible {
+    outline: 3px solid rgba(173, 90, 0, 0.35);
+    outline-offset: 3px;
 }
 
 
@@ -804,16 +810,6 @@
 
 .interview-action-btn .material-symbols-outlined {
     font-size: 18px;
-}
-
-.schedule-row-interview-btn {
-    color: #2563eb;
-}
-
-.schedule-row-interview-btn:hover {
-    background: #eff6ff;
-    border-color: #bfdbfe;
-    color: #1d4ed8;
 }
 
 .view-interview-btn {
