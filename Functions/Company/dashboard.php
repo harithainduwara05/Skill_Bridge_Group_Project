@@ -114,10 +114,7 @@ include "../../Includes/actor_layout/actor_header.php";
                     <?php endif; ?>
                 </div>
                 <div class="company-badge-info">
-                    <div class="company-badge-name">
-                        <h3><?php echo htmlspecialchars($company_display_name); ?></h3>
-                        <?php if (strtolower(trim((string) ($company['Status'] ?? ''))) === 'verified'): ?><span class="verified-icon material-symbols-outlined" title="Verified employer">verified</span><?php endif; ?>
-                    </div>
+                    <h3><?php echo htmlspecialchars($company_display_name); ?></h3>
                     <div class="company-badge-meta">
                         <?php if (!empty($company['location'])): ?><span class="meta-tag"><span class="material-symbols-outlined">location_on</span><?= htmlspecialchars($company['location']) ?></span><?php endif; ?>
                         <?php if (!empty($company['companytype'])): ?><span class="meta-tag"><span class="material-symbols-outlined">business</span><?= htmlspecialchars($company['companytype']) ?></span><?php endif; ?>
