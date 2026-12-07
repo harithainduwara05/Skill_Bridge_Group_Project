@@ -10,6 +10,22 @@ class CompanyManager
         $this->conn = $conn;
     }
 
+    public static function isValidInterviewTimeRange($value)
+    {
+        $pattern = '/^(0?[1-9]|1[0-2]):([0-5][0-9])\s?(AM|PM)(?:\s*-\s*(0?[1-9]|1[0-2]):([0-5][0-9])\s?(AM|PM))?$/i';
+        if (!preg_match($pattern, trim((string) $value), $matches)) return false;
+        if (!isset($matches[4]) || $matches[4] === '') return true;
+
+        $toMinutes = function ($hour, $minute, $period) {
+            $hour = ((int) $hour) % 12;
+            if (strtoupper($period) === 'PM') $hour += 12;
+            return $hour * 60 + (int) $minute;
+        };
+        $startMinutes = $toMinutes($matches[1], $matches[2], $matches[3]);
+        $endMinutes = $toMinutes($matches[4], $matches[5], $matches[6]);
+        return $endMinutes > $startMinutes;
+    }
+
     private function columnExists($tableName, $columnName)
     {
         $stmt = $this->conn->prepare(
@@ -1003,8 +1019,7 @@ class CompanyManager
         if (!$interviewDate || ($dateErrors && ($dateErrors['warning_count'] || $dateErrors['error_count'])) || $interviewDate->format('Y-m-d') !== $details['interview_date']) return false;
         $today = new DateTimeImmutable('today', new DateTimeZone('Asia/Colombo'));
         if ($details['interview_date'] < $today->format('Y-m-d') || $details['interview_date'] > $today->modify('+1 year')->format('Y-m-d')) return false;
-        $timePattern = '/^(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM)(?:\s*-\s*(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM))?$/i';
-        if (!preg_match($timePattern, $details['interview_time'])) return false;
+        if (!self::isValidInterviewTimeRange($details['interview_time'])) return false;
         if ($details['interview_type'] === 'Video Interview (Google Meet / Zoom)') {
             if (!preg_match('/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/', $details['interview_link'])) return false;
         } elseif (!preg_match('/\p{L}/u', $details['interview_link'])) {
