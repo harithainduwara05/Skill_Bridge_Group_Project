@@ -59,14 +59,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['interview_action'])) 
                 $dateErrors = DateTime::getLastErrors();
                 $validDate = $date && (!$dateErrors || (!$dateErrors['warning_count'] && !$dateErrors['error_count']))
                     && $date->format('Y-m-d') === $details['interview_date'];
-                $timePattern = '/^(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM)(?:\s*-\s*(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM))?$/i';
-                $validTime = preg_match($timePattern, $details['interview_time']) === 1;
+                $validTime = CompanyManager::isValidInterviewTimeRange($details['interview_time']);
                 $validLocation = preg_match('/\p{L}/u', $details['interview_link']) === 1;
                 $validMeetingLink = preg_match('/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/', $details['interview_link']) === 1;
                 if (!$validDate || $details['interview_date'] < $interviewTodayString || $details['interview_date'] > $interviewLatestDate) {
                     $flash['message'] = 'Choose a valid interview date within the next year.';
                 } elseif (!$validTime) {
-                    $flash['message'] = 'Enter the interview time, for example 10:30 AM - 11:30 AM.';
+                    $flash['message'] = 'Enter a valid interview time range with the end after the start, for example 10:30 AM - 11:30 AM.';
                 } elseif (!in_array($details['interview_type'], $interviewTypes, true)) {
                     $flash['message'] = 'Choose a valid interview type.';
                 } elseif (strlen($details['interview_link']) < 3 || strlen($details['interview_link']) > 255) {
