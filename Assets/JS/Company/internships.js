@@ -915,6 +915,25 @@
             );
         });
 
+        const requestedEditId = new URLSearchParams(window.location.search).get("edit_id");
+        if (requestedEditId && /^[1-9]\d*$/.test(requestedEditId)) {
+            const requestedEditButton = Array.from(editButtons).find(function (button) {
+                return button.getAttribute("data-internship-id") === requestedEditId;
+            });
+
+            if (requestedEditButton) {
+                requestedEditButton.click();
+            }
+
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete("edit_id");
+            window.history.replaceState(
+                {},
+                document.title,
+                cleanUrl.pathname + cleanUrl.search + cleanUrl.hash
+            );
+        }
+
         if (form.elements.paid_status) {
             form.elements.paid_status.addEventListener(
                 "change",
