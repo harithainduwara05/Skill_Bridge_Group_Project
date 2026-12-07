@@ -266,17 +266,6 @@ body::-webkit-scrollbar {
     border-radius: 20px;
 }
 
-.badge-pill.verified {
-    background: #fff7ed;
-    color: #ea580c;
-    border: 1px solid #ffedd5;
-}
-
-.badge-pill.verified .material-symbols-outlined {
-    font-size: 14px;
-    font-variation-settings: 'FILL' 1;
-}
-
 .badge-pill.industry {
     background: #eff6ff;
     color: #2563eb;
@@ -405,6 +394,155 @@ body::-webkit-scrollbar {
     margin-top: 2px;
 }
 
+.field-error {
+    display: block;
+    color: #dc2626;
+    font-size: 12px;
+    line-height: 1.4;
+    min-height: 0;
+}
+
+.field-error:empty {
+    display: none;
+}
+
+.input-with-icon input[aria-invalid="true"] {
+    border-color: #ef4444;
+    background: #fffafa;
+}
+
+.input-with-icon input[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+}
+
+.password-input-wrap input {
+    padding-right: 44px;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+    transition: color 0.18s ease, background 0.18s ease;
+}
+
+.password-toggle:hover,
+.password-toggle:focus-visible {
+    color: #0f2440;
+    background: #e2e8f0;
+    outline: none;
+}
+
+.password-toggle .material-symbols-outlined {
+    position: static;
+    pointer-events: auto;
+    font-size: 19px;
+}
+
+.photo-upload-error {
+    max-width: 240px;
+    margin: -4px 0 10px;
+    color: #dc2626;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+}
+
+.photo-upload-error:empty {
+    display: none;
+}
+
+.profile-confirm-backdrop[hidden] {
+    display: none;
+}
+
+.profile-confirm-backdrop {
+    position: fixed;
+    z-index: 1200;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(3px);
+}
+
+.profile-confirm-dialog {
+    width: min(100%, 410px);
+    padding: 24px;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.2);
+    animation: profile-dialog-in 0.18s ease-out;
+}
+
+.profile-confirm-dialog h2 {
+    margin: 0 0 8px;
+    color: #0f172a;
+    font-size: 18px;
+}
+
+.profile-confirm-dialog p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.profile-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.profile-confirm-actions button {
+    min-height: 40px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.profile-confirm-cancel {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.profile-confirm-cancel:hover {
+    background: #e2e8f0;
+}
+
+.profile-confirm-remove {
+    background: #dc2626;
+    color: #fff;
+}
+
+.profile-confirm-remove:hover {
+    background: #b91c1c;
+    transform: translateY(-1px);
+}
+
+@keyframes profile-dialog-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 /* Form Actions */
 .form-actions-row {
     display: flex;
@@ -437,6 +575,12 @@ body::-webkit-scrollbar {
     background: #16304d;
     transform: translateY(-1px);
     box-shadow: 0 4px 14px rgba(15, 36, 64, 0.3);
+}
+
+.btn-save-profile:disabled {
+    opacity: 0.7;
+    cursor: wait;
+    transform: none;
 }
 
 .btn-save-profile .material-symbols-outlined {
@@ -530,6 +674,14 @@ body::-webkit-scrollbar {
     .btn-save-profile {
         width: 100%;
         justify-content: center;
+    }
+
+    .profile-confirm-actions {
+        flex-direction: column-reverse;
+    }
+
+    .profile-confirm-actions button {
+        width: 100%;
     }
 }
 
