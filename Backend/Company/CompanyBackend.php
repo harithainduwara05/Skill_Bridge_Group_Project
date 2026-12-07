@@ -822,15 +822,17 @@ class CompanyManager
         $statusSelect = $this->columnExists('internships', 'status') ? 'i.status' : "''";
         $deadlineColumn = $this->columnExists('internships', 'deadline_date') ? 'deadline_date' : ($this->columnExists('internships', 'deadline') ? 'deadline' : '');
         $deadlineSelect = $deadlineColumn === '' ? 'NULL' : 'i.' . $deadlineColumn;
+        $moderation = $this->internshipModerationQueryParts();
         $ownerJoin = $normalized ? '' : ' INNER JOIN company c ON TRIM(c.Name) = TRIM(i.company) ';
         $ownerWhere = $normalized ? 'TRIM(i.company_email) = TRIM(?)' : 'TRIM(c.Email) = TRIM(?)';
         $ownerValue = $normalized ? trim((string) $companyEmail) : trim((string) $companyName);
         $sql = "SELECT i.id, i.title, i.description, {$deadlineSelect} AS deadline_date, {$statusSelect} AS stored_status,
+                       {$moderation['moderation_status']} AS moderation_status,
                        COUNT(DISTINCT ia.application_id) AS applicant_count
-                FROM internships i {$ownerJoin}
+                FROM internships i {$ownerJoin} {$moderation['join']}
                 LEFT JOIN internship_applications ia ON ia.internship_id = i.id
                 WHERE {$ownerWhere}
-                GROUP BY i.id, i.title, i.description, {$deadlineSelect}, {$statusSelect}
+                GROUP BY i.id, i.title, i.description, {$deadlineSelect}, {$statusSelect}{$moderation['group']}
                 ORDER BY i.id DESC LIMIT ?";
         $stmt = $this->conn->prepare($sql);
         if (!$stmt) throw new RuntimeException('Could not prepare recent company internships query.');
@@ -1326,7 +1328,8 @@ class CompanyManager
             'join' => $join,
             'group' => count($moderationGroup) ? ', ' . implode(', ', $moderationGroup) : '',
             'select' => $companyStatus . ' AS status, ' . $companyStatus . ' AS company_status, ' . $moderationStatus . ' AS moderation_status, ' .
-                $reason . ' AS admin_reason, ' . $reactivation . ' AS reactivation_status, ' . $suspendedAt . ' AS suspended_at'
+                $reason . ' AS admin_reason, ' . $reactivation . ' AS reactivation_status, ' . $suspendedAt . ' AS suspended_at',
+            'moderation_status' => $moderationStatus
         ];
     }
 
