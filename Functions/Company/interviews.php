@@ -315,6 +315,7 @@ include "../../Includes/actor_layout/actor_header.php";
                     <option value="all">All Modes</option>
                     <option value="video">Online / Video</option>
                     <option value="in-person">In-Person</option>
+                    <option value="phone">Phone</option>
                 </select>
                 <button type="button" class="interviews-reset-btn" id="resetInterviewToolbarBtn" title="Reset filters">
                     <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>

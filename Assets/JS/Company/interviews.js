@@ -353,11 +353,12 @@ document.addEventListener("DOMContentLoaded", function () {
             const internship = (row.dataset.internship || "").toLowerCase();
             const team = (row.dataset.team || "").toLowerCase();
             const status = (row.dataset.status || "").toLowerCase();
+            const type = (row.dataset.type || "").toLowerCase();
             const rowText = row.innerText.toLowerCase();
 
             const textMatch = !query || student.includes(query) || course.includes(query) || internship.includes(query) || team.includes(query);
             const statusMatch = selectedStatus === "all" || status === selectedStatus.toLowerCase();
-            const typeMatch = selectedType === "all" || rowText.includes(selectedType);
+            const typeMatch = selectedType === "all" || type.includes(selectedType);
             const roleMatch = selectedRole === "all" || (row.dataset.internship || "") === selectedRole;
 
             if (textMatch && statusMatch && typeMatch && roleMatch) {
