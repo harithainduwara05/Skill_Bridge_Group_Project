@@ -63,11 +63,18 @@ $internshipCsrfToken = $_SESSION['company_internship_csrf'];
 $csrfError = '';
 $internshipPostActions = ['create_internship', 'update_internship', 'delete_internship', 'request_reactivation'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $submittedActionCount = 0;
     foreach ($internshipPostActions as $action) {
-        if (isset($_POST[$action]) && (!isset($_POST['csrf_token']) || !hash_equals($internshipCsrfToken, (string) $_POST['csrf_token']))) {
-            $csrfError = 'Your session security check failed. Please reload the page and try again.';
-            break;
-        }
+        if (isset($_POST[$action])) $submittedActionCount++;
+    }
+
+    $postedCsrfToken = $_POST['csrf_token'] ?? null;
+    if ($submittedActionCount > 0
+        && ($submittedActionCount !== 1
+            || !is_string($postedCsrfToken)
+            || $postedCsrfToken === ''
+            || !hash_equals($internshipCsrfToken, $postedCsrfToken))) {
+        $csrfError = 'Your session security check failed. Please reload the page and try again.';
     }
 }
 
