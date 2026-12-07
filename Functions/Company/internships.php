@@ -759,7 +759,7 @@ $successMessages = [
     'updated' => 'Internship updated successfully',
 
     'deleted' => 'Internship deleted successfully',
-    'reactivation_requested' => 'Your request has been sent to the administrator for review.',
+    'reactivation_requested' => 'Your reactivation request has been successfully submitted. Please wait for administrator approval.',
     'status_updated' => 'Internship status updated.',
 
 ];
@@ -771,6 +771,7 @@ if ($csrfError !== '' && isset($_POST['request_reactivation'])) {
 } elseif (($_GET['notice'] ?? '') === 'reactivation_unavailable') {
     $requestActionError = 'The request could not be submitted. Please try again.';
 }
+$showReactivationSuccess = (($_GET['notice'] ?? '') === 'reactivation_requested' && $requestActionError === '');
 $pageError = $requestActionError !== '' ? '' : $csrfError;
 if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
     $pageError = 'This status change is not allowed. Active status requires a valid future deadline.';
@@ -788,7 +789,7 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
 
 
-    <?php if ($successMessage !== '' || $requestActionError !== ''): ?>
+    <?php if (($successMessage !== '' || $requestActionError !== '') && !$showReactivationSuccess): ?>
 
         <div class="company-toast<?= $requestActionError !== '' ? ' company-toast--error' : (($_GET['success'] ?? '') === 'deleted' ? ' company-toast--deleted' : '') ?>" id="companyToast" role="status" aria-live="polite" aria-atomic="true">
 
@@ -820,6 +821,19 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
         </div>
 
+    <?php endif; ?>
+    <?php if ($showReactivationSuccess): ?>
+        <div class="reactivation-request-modal reactivation-success-modal" id="reactivationSuccessModal" role="dialog" aria-modal="true" aria-labelledby="reactivationSuccessTitle" aria-describedby="reactivationSuccessMessage">
+            <div class="reactivation-request-modal__backdrop"></div>
+            <section class="reactivation-request-modal__panel" role="document">
+                <div class="reactivation-request-modal__icon" aria-hidden="true"><span class="material-symbols-outlined">check_circle</span></div>
+                <h2 id="reactivationSuccessTitle">Reactivation Request Sent</h2>
+                <p id="reactivationSuccessMessage"><?= htmlspecialchars($successMessage, ENT_QUOTES, 'UTF-8') ?></p>
+                <div class="reactivation-request-modal__actions">
+                    <button type="button" class="primary-btn" id="reactivationSuccessDone">Done</button>
+                </div>
+            </section>
+        </div>
     <?php endif; ?>
     <?php if ($pageError !== ''): ?><div class="internship-inline-error" role="alert"><?= htmlspecialchars($pageError) ?></div><?php endif; ?>
     <div class="internship-inline-error" id="deleteValidationMessage" role="alert" hidden></div>
@@ -1949,15 +1963,20 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                                     </button><?php endif; ?>
 
-                                    <?php if ($statusText === 'Suspended'): ?>
-                                        <button type="button" class="view-reason-action" data-admin-reason="<?= htmlspecialchars($internship['admin_reason'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-reason-title="Internship Suspended" data-moderation-date="<?= htmlspecialchars($internship['suspended_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-moderation-status="Suspended" data-reactivation-status="<?= htmlspecialchars($internship['reactivation_status'] ?? '', ENT_QUOTES, 'UTF-8') ?>" aria-label="View Admin reason" title="Admin Reason"><span class="material-symbols-outlined">info</span></button>
-                                        <?php if ($reactivationIsRequested): ?>
-                                            <button type="button" class="request-reactivation-action is-submitted" disabled aria-disabled="true" aria-label="Request Submitted; awaiting administrator approval" title="A reactivation request is pending administrator review"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>Request Submitted</span></button>
-                                        <?php else: ?>
-                                            <button type="button" class="request-reactivation-action" data-open-reactivation-modal data-internship-id="<?= (int) $internship['id'] ?>" data-internship-title="<?= htmlspecialchars($internship['title'] ?? 'Internship Opportunity', ENT_QUOTES, 'UTF-8') ?>" aria-label="Request Reactivation" title="Submit this suspended internship for administrator review"><span class="material-symbols-outlined" aria-hidden="true">restart_alt</span><span>Request Reactivation</span></button>
-                                        <?php endif; ?>
-                                    <?php elseif ($statusText === 'Terminated'): ?>
-                                        <button type="button" class="view-reason-action" data-admin-reason="<?= htmlspecialchars($internship['admin_reason'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-reason-title="Internship Terminated" data-moderation-date="<?= htmlspecialchars($internship['suspended_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-moderation-status="Terminated" data-reactivation-status="<?= htmlspecialchars($internship['reactivation_status'] ?? '', ENT_QUOTES, 'UTF-8') ?>" aria-label="View Admin reason" title="Admin Reason"><span class="material-symbols-outlined">info</span></button>
+                                    <?php if (in_array($statusText, ['Suspended', 'Terminated'], true)): ?>
+                                        <button
+                                            type="button"
+                                            class="view-reason-action"
+                                            data-admin-reason="<?= htmlspecialchars($internship['admin_reason'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-reason-title="<?= $statusText === 'Terminated' ? 'Internship Permanently Revoked' : 'Internship Suspended' ?>"
+                                            data-moderation-date="<?= htmlspecialchars($internship['suspended_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-moderation-status="<?= $statusText ?>"
+                                            data-reactivation-status="<?= htmlspecialchars($internship['reactivation_status'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-internship-id="<?= (int) $internship['id'] ?>"
+                                            data-internship-title="<?= htmlspecialchars($internship['title'] ?? 'Internship Opportunity', ENT_QUOTES, 'UTF-8') ?>"
+                                            aria-label="<?= $statusText === 'Terminated' ? 'View revocation reason' : 'Review suspension steps' ?>"
+                                            title="<?= $statusText === 'Terminated' ? 'View revocation reason' : 'Review suspension steps' ?>"
+                                        ><span class="material-symbols-outlined"><?= $statusText === 'Terminated' ? 'info' : 'gavel' ?></span></button>
                                     <?php endif; ?>
 
 
@@ -2654,11 +2673,76 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 <div class="admin-reason-modal" id="adminReasonModal" role="dialog" aria-modal="true" aria-labelledby="adminReasonTitle" aria-hidden="true" hidden>
     <div class="admin-reason-modal__backdrop" data-reason-close></div>
     <section class="admin-reason-modal__panel" role="document">
-        <h2 id="adminReasonTitle">Internship Suspended</h2>
-        <p class="admin-reason-modal__reason" id="adminReasonDate"></p>
-        <p class="admin-reason-modal__reason" id="adminReactivationStatus"></p>
-        <p class="admin-reason-modal__reason" id="adminReasonText"></p>
-        <div class="admin-reason-modal__actions"><button type="button" class="secondary-btn" data-reason-close>Close</button><button type="button" class="primary-btn" id="fixSuspendedInternship">Fix Internship</button></div>
+        <header class="suspension-flow__header">
+            <span class="material-symbols-outlined suspension-flow__icon" aria-hidden="true">pause_circle</span>
+            <div class="suspension-flow__heading">
+                <span class="suspension-flow__kicker" id="suspensionFlowContext">Administrative review</span>
+                <h2 id="adminReasonTitle">Internship Suspended</h2>
+                <p id="adminReasonInternshipTitle"></p>
+            </div>
+            <button type="button" class="suspension-flow__close" id="suspensionFlowClose" data-reason-close aria-label="Close dialog">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </header>
+
+        <div class="suspension-flow__steps" id="suspensionFlowSteps">
+            <div class="suspension-flow__step" data-suspension-step="1"><span>1</span> Admin's Reason</div>
+            <span class="suspension-flow__step-line" aria-hidden="true"></span>
+            <div class="suspension-flow__step" data-suspension-step="2"><span>2</span> Fix Internship</div>
+            <span class="suspension-flow__step-line" aria-hidden="true"></span>
+            <div class="suspension-flow__step" data-suspension-step="3"><span>3</span> Request Reactivation</div>
+        </div>
+
+        <p class="suspension-flow__pending" id="suspensionPendingMessage" hidden>
+            <span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>
+            A reactivation request is pending administrator review.
+        </p>
+
+        <div class="suspension-flow__body">
+            <section class="suspension-flow__panel" data-suspension-panel="1">
+                <div class="suspension-flow__reason">
+                    <strong>Administrator's Reason</strong>
+                    <p id="adminReasonText"></p>
+                </div>
+                <p class="suspension-flow__date" id="adminReasonDate"></p>
+                <p class="suspension-flow__permanent" id="revokedExplanation" hidden>
+                    This internship has been permanently revoked. It cannot be edited or submitted for reactivation.
+                </p>
+            </section>
+
+            <section class="suspension-flow__panel" data-suspension-panel="2" hidden>
+                <p class="suspension-flow__copy">
+                    Correct the details identified by the administrator using the existing internship editor and save valid changes.
+                </p>
+                <p class="suspension-flow__corrections" id="suspensionCorrectionsMessage">Save valid corrections before continuing.</p>
+                <button type="button" class="primary-btn suspension-flow__action" id="fixSuspendedInternship">
+                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                    Fix Internship
+                </button>
+            </section>
+
+            <section class="suspension-flow__panel" data-suspension-panel="3" hidden>
+                <p class="suspension-flow__copy">
+                    Submit the saved corrections for administrator review. The internship will remain suspended until a decision is made.
+                </p>
+                <button type="button" class="primary-btn suspension-flow__action" id="suspensionRequestAction" data-open-reactivation-modal>
+                    <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+                    Request Reactivation
+                </button>
+            </section>
+        </div>
+
+        <footer class="suspension-flow__footer">
+            <button type="button" class="suspension-flow__button suspension-flow__button--secondary" id="suspensionFlowBack" hidden>
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Back
+            </button>
+            <div class="suspension-flow__footer-right">
+                <button type="button" class="suspension-flow__button suspension-flow__button--secondary" data-reason-close>Close</button>
+                <button type="button" class="suspension-flow__button suspension-flow__button--primary" id="suspensionFlowNext">
+                    Next <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </button>
+            </div>
+        </footer>
     </section>
 </div>
 

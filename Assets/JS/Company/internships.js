@@ -74,7 +74,12 @@
         if (submitting || button.disabled) return;
         window.clearTimeout(closeTimer);
         modal.classList.remove("is-closing");
-        previouslyFocused = button;
+        const focusReturnId = button.dataset.focusReturnId || "";
+        previouslyFocused = focusReturnId
+            ? Array.from(document.querySelectorAll("[data-admin-reason]")).find(function (element) {
+                return element.dataset.internshipId === focusReturnId;
+            }) || button
+            : button;
         internshipId.value = button.dataset.internshipId || "";
         if (internshipTitle) internshipTitle.textContent = button.dataset.internshipTitle || "Internship opportunity";
         modal.hidden = false;
@@ -143,65 +148,151 @@
     });
 })();
 
-/* Admin suspension reason and correction dialog */
+/* Reactivation request success dialog */
 (function () {
-    const modal = document.getElementById("adminReasonModal");
-    if (!modal) return;
-    const reasonText = document.getElementById("adminReasonText");
-    const reasonTitle = document.getElementById("adminReasonTitle");
-    const reasonDate = document.getElementById("adminReasonDate");
-    const reactivationStatus = document.getElementById("adminReactivationStatus");
-    const fixButton = document.getElementById("fixSuspendedInternship");
-    let editButton = null;
-    let previousFocus = null;
-
-    document.querySelectorAll("[data-admin-reason]").forEach(function (button) {
-        button.addEventListener("click", function () {
-            previousFocus = button;
-            editButton = button.closest(".action-buttons")?.querySelector("[data-edit-internship]") || null;
-            reasonText.textContent = button.dataset.adminReason || "No reason was provided by the administrator.";
-            reasonTitle.textContent = button.dataset.reasonTitle || "Admin Reason";
-            const requestStatus = (button.dataset.reactivationStatus || "").trim();
-            reactivationStatus.textContent = "Reactivation request: " + (requestStatus || "Not requested");
-            const decisionAt = button.dataset.moderationDate || "";
-            if (decisionAt) {
-                const date = new Date(decisionAt.replace(" ", "T"));
-                if (!Number.isNaN(date.getTime())) {
-                    let label = "Decision recorded " + date.toLocaleDateString();
-                    if (button.dataset.moderationStatus === "Suspended") {
-                        const graceEnd = new Date(date);
-                        graceEnd.setDate(graceEnd.getDate() + 7);
-                        label += " · 7-day review window ends " + graceEnd.toLocaleDateString();
-                    }
-                    reasonDate.textContent = label;
-                } else {
-                    reasonDate.textContent = "Decision date not recorded.";
-                }
-            } else {
-                reasonDate.textContent = "Decision date not recorded.";
-            }
-            modal.hidden = false;
-            modal.setAttribute("aria-hidden", "false");
-            document.body.classList.add("internship-modal-open");
-            fixButton.hidden = !editButton;
-            modal.querySelector("[data-reason-close]")?.focus();
-        });
-    });
+    const modal = document.getElementById("reactivationSuccessModal");
+    const doneButton = document.getElementById("reactivationSuccessDone");
+    if (!modal || !doneButton) return;
 
     function closeModal() {
         modal.hidden = true;
         modal.setAttribute("aria-hidden", "true");
         document.body.classList.remove("internship-modal-open");
-        previousFocus?.focus();
+    }
+
+    modal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("internship-modal-open");
+    doneButton.focus();
+    doneButton.addEventListener("click", closeModal);
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !modal.hidden) closeModal();
+    });
+
+    const url = new URL(window.location.href);
+    url.searchParams.delete("notice");
+    window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+})();
+
+/* Suspension and revocation details */
+(function () {
+    const modal = document.getElementById("adminReasonModal");
+    if (!modal) return;
+    const reasonText = document.getElementById("adminReasonText");
+    const reasonTitle = document.getElementById("adminReasonTitle");
+    const reasonIcon = modal.querySelector(".suspension-flow__icon");
+    const reasonDate = document.getElementById("adminReasonDate");
+    const internshipTitle = document.getElementById("adminReasonInternshipTitle");
+    const context = document.getElementById("suspensionFlowContext");
+    const flowSteps = document.getElementById("suspensionFlowSteps");
+    const pendingMessage = document.getElementById("suspensionPendingMessage");
+    const correctionsMessage = document.getElementById("suspensionCorrectionsMessage");
+    const revokedExplanation = document.getElementById("revokedExplanation");
+    const backButton = document.getElementById("suspensionFlowBack");
+    const nextButton = document.getElementById("suspensionFlowNext");
+    const fixButton = document.getElementById("fixSuspendedInternship");
+    const requestButton = document.getElementById("suspensionRequestAction");
+    let editButton = null;
+    let previousFocus = null;
+    let currentStep = 1;
+    let correctionsSaved = false;
+
+    function showStep(step) {
+        currentStep = step;
+        modal.querySelectorAll("[data-suspension-panel]").forEach(function (panel) {
+            panel.hidden = Number(panel.dataset.suspensionPanel) !== step;
+        });
+        modal.querySelectorAll("[data-suspension-step]").forEach(function (stepElement) {
+            const number = Number(stepElement.dataset.suspensionStep);
+            stepElement.classList.toggle("is-active", number === step);
+            stepElement.classList.toggle("is-done", number < step);
+        });
+        backButton.hidden = step === 1;
+        nextButton.hidden = step === 3;
+        nextButton.disabled = step === 2 && !correctionsSaved;
+        modal.querySelector(".suspension-flow__body").scrollTop = 0;
+    }
+
+    document.querySelectorAll("[data-admin-reason]").forEach(function (button) {
+        button.addEventListener("click", function () {
+            previousFocus = button;
+            editButton = button.closest(".action-buttons")?.querySelector("[data-edit-internship]") || null;
+            const isSuspended = button.dataset.moderationStatus === "Suspended";
+            const isRevoked = button.dataset.moderationStatus === "Terminated";
+            const reactivationStatus = (button.dataset.reactivationStatus || "").trim().toLowerCase();
+            const requestPending = reactivationStatus === "requested";
+            correctionsSaved = reactivationStatus === "corrections saved";
+
+            if (reasonIcon) reasonIcon.textContent = isSuspended ? "pause_circle" : "gavel";
+            reasonText.textContent = button.dataset.adminReason || "No reason was provided by the administrator.";
+            reasonTitle.textContent = isSuspended ? "Internship Suspended" : "Internship Permanently Revoked";
+            internshipTitle.textContent = button.dataset.internshipTitle || "Internship opportunity";
+            context.textContent = isSuspended ? "Administrative review" : "Final administrative decision";
+            flowSteps.hidden = !isSuspended;
+            pendingMessage.hidden = !isSuspended || !requestPending;
+            revokedExplanation.hidden = !isRevoked;
+            fixButton.hidden = !isSuspended || !editButton || requestPending;
+            requestButton.hidden = !isSuspended || requestPending;
+            requestButton.disabled = !correctionsSaved || requestPending;
+            if (correctionsMessage) {
+                correctionsMessage.textContent = correctionsSaved
+                    ? "Valid corrections have been saved. Continue to request administrator review."
+                    : "Save valid corrections in the internship editor before continuing.";
+            }
+            requestButton.dataset.internshipId = button.dataset.internshipId || "";
+            requestButton.dataset.internshipTitle = button.dataset.internshipTitle || "Internship opportunity";
+            requestButton.dataset.focusReturnId = button.dataset.internshipId || "";
+
+            const decisionAt = isSuspended ? (button.dataset.moderationDate || "") : "";
+            if (decisionAt) {
+                const date = new Date(decisionAt.replace(" ", "T"));
+                reasonDate.textContent = Number.isNaN(date.getTime())
+                    ? "Decision date not recorded."
+                    : "Decision recorded " + date.toLocaleDateString();
+            } else {
+                reasonDate.textContent = "";
+            }
+
+            if (isSuspended) {
+                showStep(1);
+            } else {
+                modal.querySelectorAll("[data-suspension-panel]").forEach(function (panel) {
+                    panel.hidden = panel.dataset.suspensionPanel !== "1";
+                });
+                backButton.hidden = true;
+                nextButton.hidden = true;
+            }
+            modal.hidden = false;
+            modal.setAttribute("aria-hidden", "false");
+            document.body.classList.add("internship-modal-open");
+            modal.querySelector(".suspension-flow__close")?.focus();
+        });
+    });
+
+    function closeModal(keepBodyLocked) {
+        modal.hidden = true;
+        modal.setAttribute("aria-hidden", "true");
+        if (!keepBodyLocked) {
+            document.body.classList.remove("internship-modal-open");
+            previousFocus?.focus();
+        }
     }
 
     modal.querySelectorAll("[data-reason-close]").forEach(function (button) {
-        button.addEventListener("click", closeModal);
+        button.addEventListener("click", function () { closeModal(); });
     });
     fixButton.addEventListener("click", function () {
         const selectedEditButton = editButton;
         closeModal();
         if (selectedEditButton) selectedEditButton.click();
+    });
+    requestButton.addEventListener("click", function () {
+        closeModal(true);
+    });
+    backButton.addEventListener("click", function () {
+        if (currentStep > 1) showStep(currentStep - 1);
+    });
+    nextButton.addEventListener("click", function () {
+        if (currentStep < 3) showStep(currentStep + 1);
     });
     document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && !modal.hidden) closeModal();
