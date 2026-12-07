@@ -92,26 +92,99 @@ $updateFormData = [];
    FILE UPLOAD HELPER
 ========================= */
 
+function internshipUploadMimeType($filePath)
+{
+    if (class_exists('finfo')) {
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mimeType = $finfo->file($filePath);
+        if (is_string($mimeType) && $mimeType !== '') return strtolower(trim($mimeType));
+    }
+
+    $imageInfo = @getimagesize($filePath);
+    if (is_array($imageInfo) && is_string($imageInfo['mime'] ?? null)) {
+        return strtolower(trim($imageInfo['mime']));
+    }
+
+    $file = fopen($filePath, 'rb');
+    if ($file === false) return '';
+    $signature = fread($file, 12);
+    fclose($file);
+    if (!is_string($signature)) return '';
+
+    if (strncmp($signature, '%PDF-', 5) === 0) return 'application/pdf';
+    if (substr($signature, 0, 8) === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") return 'application/x-ole-storage';
+    if (substr($signature, 0, 4) === "PK\x03\x04") return 'application/zip';
+    return '';
+}
+
+function internshipDocxArchiveIsValid($filePath)
+{
+    if (!class_exists('PharData')) return false;
+
+    try {
+        $archive = new PharData($filePath, FilesystemIterator::SKIP_DOTS, null, Phar::ZIP);
+        return isset($archive['[Content_Types].xml']) && isset($archive['word/document.xml']);
+    } catch (Throwable $exception) {
+        return false;
+    }
+}
+
+function validateInternshipUpload($filePath, $originalName, $type)
+{
+    if (!is_file($filePath)) return false;
+    $fileSize = filesize($filePath);
+    if ($fileSize === false || $fileSize < 1 || $fileSize > 10 * 1024 * 1024) return false;
+
+    $extension = strtolower(pathinfo((string) $originalName, PATHINFO_EXTENSION));
+    $allowedMimeTypes = [
+        'image' => [
+            'jpg' => ['image/jpeg'],
+            'jpeg' => ['image/jpeg'],
+            'png' => ['image/png'],
+            'webp' => ['image/webp'],
+        ],
+        'document' => [
+            'pdf' => ['application/pdf'],
+            'doc' => ['application/msword', 'application/x-ole-storage'],
+            'docx' => [
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/zip',
+                'application/x-zip',
+            ],
+        ],
+    ];
+
+    if (!isset($allowedMimeTypes[$type][$extension])) return false;
+    $mimeType = internshipUploadMimeType($filePath);
+    if (!in_array($mimeType, $allowedMimeTypes[$type][$extension], true)) return false;
+
+    return $extension !== 'docx' || internshipDocxArchiveIsValid($filePath);
+}
+
 function uploadInternshipFile($file, $type = 'document')
 {
-    if (!isset($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return '';
+    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return '';
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) return false;
-    if (($file['size'] ?? 0) > 10 * 1024 * 1024) return false;
 
-    $extension = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
-    $allowed = $type === 'image'
-        ? ['jpg', 'jpeg', 'png', 'webp']
-        : ['pdf', 'doc', 'docx'];
-
-    if (!in_array($extension, $allowed, true)) return false;
+    $temporaryPath = $file['tmp_name'] ?? '';
+    $originalName = $file['name'] ?? '';
+    if (!is_string($temporaryPath)
+        || $temporaryPath === ''
+        || !is_string($originalName)
+        || $originalName === ''
+        || !is_uploaded_file($temporaryPath)
+        || !validateInternshipUpload($temporaryPath, $originalName, $type)) {
+        return false;
+    }
 
     $folder = $type === 'image' ? 'internship_images' : 'internship_documents';
     $uploadDir = __DIR__ . '/../../Assets/Uploads/Company/' . $folder . '/';
 
     if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) return false;
 
-    $fileName = uniqid('internship_', true) . '.' . $extension;
-    if (!move_uploaded_file($file['tmp_name'], $uploadDir . $fileName)) return false;
+    $extension = strtolower(pathinfo((string) $originalName, PATHINFO_EXTENSION));
+    $fileName = 'internship_' . bin2hex(random_bytes(16)) . '.' . $extension;
+    if (!move_uploaded_file($temporaryPath, $uploadDir . $fileName)) return false;
 
     return 'Assets/Uploads/Company/' . $folder . '/' . $fileName;
 }
