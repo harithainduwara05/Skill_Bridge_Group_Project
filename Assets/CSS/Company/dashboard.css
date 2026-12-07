@@ -98,24 +98,12 @@
     gap: 4px;
 }
 
-.company-badge-name {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.company-badge-name h3 {
+.company-badge-info h3 {
     margin: 0;
     font-size: 15px;
     font-weight: 700;
     color: var(--text-dark);
     letter-spacing: -0.2px;
-}
-
-.verified-icon {
-    font-size: 17px !important;
-    color: #ea580c;
-    font-variation-settings: 'FILL' 1;
 }
 
 .company-badge-meta {
