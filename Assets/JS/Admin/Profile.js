@@ -90,3 +90,33 @@
         checkPassMatch();
     });
     confPass.addEventListener('input', checkPassMatch);
+
+    // Custom Remove Photo Confirmation Modal
+    function openRemovePhotoModal() {
+        const modal = document.getElementById('removePhotoModal');
+        if (modal) modal.classList.add('show');
+    }
+
+    function closeRemovePhotoModal() {
+        const modal = document.getElementById('removePhotoModal');
+        if (modal) modal.classList.remove('show');
+    }
+
+    function confirmRemovePhoto() {
+        const form = document.getElementById('removePhotoForm');
+        if (form) form.submit();
+    }
+
+    const removePhotoModal = document.getElementById('removePhotoModal');
+    if (removePhotoModal) {
+        removePhotoModal.addEventListener('click', function (e) {
+            if (e.target === removePhotoModal) {
+                closeRemovePhotoModal();
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && removePhotoModal.classList.contains('show')) {
+                closeRemovePhotoModal();
+            }
+        });
+    }

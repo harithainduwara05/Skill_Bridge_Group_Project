@@ -39,7 +39,7 @@
 
                 <?php if (!empty($adminPhoto)): ?>
                     <div style="margin-top:8px;">
-                        <button type="submit" form="removePhotoForm" class="avatar-remove-btn" onclick="return confirm('Are you sure you want to remove your profile photo?')">
+                        <button type="button" class="avatar-remove-btn" onclick="openRemovePhotoModal()">
                             <span class="material-symbols-outlined" style="font-size:14px;">delete</span>
                             Remove Photo
                         </button>
@@ -80,4 +80,21 @@
 <form method="POST" action="" id="removePhotoForm" style="display:none;">
     <input type="hidden" name="action" value="remove_photo">
 </form>
+
+<div class="profile-confirm-backdrop" id="removePhotoModal" role="dialog" aria-modal="true" aria-labelledby="removePhotoTitle">
+    <div class="profile-confirm-modal">
+        <div class="profile-confirm-icon">
+            <span class="material-symbols-outlined">delete_forever</span>
+        </div>
+        <h3 id="removePhotoTitle">Remove Profile Photo?</h3>
+        <p>Are you sure you want to remove your profile photo? Your avatar will revert to showing your initials.</p>
+        <div class="profile-confirm-actions">
+            <button type="button" class="btn-modal-cancel" onclick="closeRemovePhotoModal()">Cancel</button>
+            <button type="button" class="btn-modal-danger" onclick="confirmRemovePhoto()">
+                <span class="material-symbols-outlined" style="font-size:16px;">delete</span>
+                Yes, Remove
+            </button>
+        </div>
+    </div>
+</div>
 <?php endif; ?>
