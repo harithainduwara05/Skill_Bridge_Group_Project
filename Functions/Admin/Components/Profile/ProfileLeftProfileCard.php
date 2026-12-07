@@ -38,13 +38,12 @@
                 </span>
 
                 <?php if (!empty($adminPhoto)): ?>
-                    <form method="POST" action="" style="margin-top:8px;">
-                        <input type="hidden" name="action" value="remove_photo">
-                        <button type="submit" class="avatar-remove-btn" onclick="return confirm('Are you sure you want to remove your profile photo?')">
+                    <div style="margin-top:8px;">
+                        <button type="submit" form="removePhotoForm" class="avatar-remove-btn" onclick="return confirm('Are you sure you want to remove your profile photo?')">
                             <span class="material-symbols-outlined" style="font-size:14px;">delete</span>
                             Remove Photo
                         </button>
-                    </form>
+                    </div>
                 <?php endif; ?>
             </div>
         </form>
@@ -76,3 +75,9 @@
 
     </div>
 </div>
+
+<?php if (!empty($adminPhoto)): ?>
+<form method="POST" action="" id="removePhotoForm" style="display:none;">
+    <input type="hidden" name="action" value="remove_photo">
+</form>
+<?php endif; ?>
