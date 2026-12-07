@@ -702,7 +702,13 @@ class CompanyManager
                     'interview_type' => $current['existing_interview_type'] ?? '',
                     'interview_link' => $current['existing_interview_link'] ?? '',
                 ];
-                $scheduleChanged = $hasInterview && (
+                $hasExistingSchedule = $hasInterview && (
+                    trim((string) $previousSchedule['interview_date']) !== ''
+                    || trim((string) $previousSchedule['interview_time']) !== ''
+                    || trim((string) $previousSchedule['interview_type']) !== ''
+                    || trim((string) $previousSchedule['interview_link']) !== ''
+                );
+                $scheduleChanged = $hasExistingSchedule && (
                     trim((string) $previousSchedule['interview_date']) !== $interviewDate
                     || trim((string) $previousSchedule['interview_time']) !== $interviewTime
                     || trim((string) $previousSchedule['interview_type']) !== $interviewType
@@ -710,7 +716,7 @@ class CompanyManager
                 );
                 $communicationEvent = $isReversal
                     ? 'decision_reversal'
-                    : ($hasInterview ? ($scheduleChanged ? 'interview_rescheduled' : null) : 'interview_scheduled');
+                    : ($hasExistingSchedule ? ($scheduleChanged ? 'interview_rescheduled' : null) : 'interview_scheduled');
                 $locationLabel = $interviewType === 'Video Interview (Google Meet / Zoom)' ? 'Meeting link' : 'Location';
                 $locationDetails = $interviewLink !== '' ? $locationLabel . ': ' . $interviewLink : 'Meeting link will be shared later.';
                 if ($isReversal) {
@@ -820,6 +826,28 @@ class CompanyManager
             $update->bind_param('i', $applicationId);
             if (!$update->execute() || $update->affected_rows !== 1) throw new RuntimeException('Could not reset the application.');
             $update->close();
+            if ($hasInterviewTable && !empty($current['interview_id'])) {
+                $interviewColumnsToClear = [
+                    'interview_date', 'interview_time', 'interview_type', 'interview_link', 'interview_notes',
+                    'hire_start_date', 'hire_stipend', 'hire_note', 'disqualification_category', 'disqualification_feedback',
+                ];
+                $clearAssignments = [];
+                foreach ($interviewColumnsToClear as $column) {
+                    if ($this->columnExists('internship_interviews', $column)) {
+                        $clearAssignments[] = '`' . $column . '` = NULL';
+                    }
+                }
+                if ($clearAssignments) {
+                    $interviewId = (int) $current['interview_id'];
+                    $clearInterview = $this->conn->prepare(
+                        'UPDATE internship_interviews SET ' . implode(', ', $clearAssignments) . ' WHERE interview_id = ?'
+                    );
+                    if (!$clearInterview) throw new RuntimeException('Could not prepare the interview reset.');
+                    $clearInterview->bind_param('i', $interviewId);
+                    if (!$clearInterview->execute()) throw new RuntimeException('Could not clear the previous interview details.');
+                    $clearInterview->close();
+                }
+            }
             $title = 'Application Decision Corrected: ' . $current['internship_title'];
             $message = 'A previous decision for your application to ' . $current['internship_title'] . ' has been corrected. Your application is back under review.';
             $studentEmail = (string) $current['Email'];
