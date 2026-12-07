@@ -1,6 +1,5 @@
 document.addEventListener("DOMContentLoaded", function () {
     const rows = Array.from(document.querySelectorAll(".interview-row"));
-    const scheduleModal = document.getElementById("scheduleInterviewModal");
     const viewModal = document.getElementById("viewInterviewModal");
     const decisionModal = document.getElementById("interviewDecisionModal");
     const decisionForm = document.getElementById("interviewDecisionForm");
@@ -554,15 +553,6 @@ document.addEventListener("DOMContentLoaded", function () {
             activeDecisionRow = null;
         }
     });
-
-    const scheduleForm = document.getElementById("scheduleInterviewForm");
-    if (scheduleForm) {
-        scheduleForm.addEventListener("submit", function (event) {
-            event.preventDefault();
-            closeModal(scheduleModal);
-            scheduleForm.reset();
-        });
-    }
 
     const filterButton = document.getElementById("filterInterviewsBtn");
     if (filterButton) {
