@@ -450,14 +450,26 @@ class CompanyManager
         $ownerWhere = $normalized ? 'TRIM(i.company_email) = TRIM(?)' : 'TRIM(c.Email) = TRIM(?)';
         $ownerValue = $normalized ? trim((string) $companyEmail) : trim((string) $companyName);
         $statusExpr = $hasInternshipStatus ? "LOWER(TRIM(COALESCE(i.status, '')))" : "''";
+        $moderation = $this->internshipModerationQueryParts();
+        $moderationStatusExpr = "LOWER(TRIM({$moderation['moderation_status']}))";
         if ($deadlineColumn === '') {
             $deadlineActive = '0 = 1';
+            $deadlineNotExpired = '1 = 1';
         } elseif ($deadlineColumn === 'deadline_date') {
             $deadlineActive = 'i.deadline_date IS NOT NULL AND i.deadline_date >= ?';
+            $deadlineNotExpired = '(i.deadline_date IS NULL OR i.deadline_date >= ?)';
         } else {
-            $deadlineActive = "STR_TO_DATE(i.deadline, '%b %e, %Y') IS NOT NULL AND STR_TO_DATE(i.deadline, '%b %e, %Y') >= ?";
+            $parsedDeadline = "STR_TO_DATE(i.deadline, '%b %e, %Y')";
+            $deadlineActive = "{$parsedDeadline} IS NOT NULL AND {$parsedDeadline} >= ?";
+            $deadlineNotExpired = "({$parsedDeadline} IS NULL OR {$parsedDeadline} >= ?)";
         }
-        $effectiveActive = "CASE WHEN {$statusExpr} IN ('active', 'closed', 'suspended', 'terminated') THEN ({$statusExpr} = 'active' AND {$deadlineActive}) ELSE ({$deadlineActive}) END";
+        $effectiveActive = "CASE
+            WHEN {$moderationStatusExpr} IN ('suspended', 'terminated') THEN 0
+            WHEN {$moderationStatusExpr} = 'active' AND {$statusExpr} IN ('suspended', 'terminated') THEN ({$deadlineNotExpired})
+            WHEN {$statusExpr} = 'active' THEN ({$deadlineNotExpired})
+            WHEN {$statusExpr} IN ('closed', 'suspended', 'terminated') THEN 0
+            ELSE ({$deadlineActive})
+        END";
         $interviewId = $hasInterviewTable ? 'iv.interview_id' : 'NULL';
         $hireExpr = $hasHireDate ? "(iv.hire_start_date IS NOT NULL AND CAST(iv.hire_start_date AS CHAR) NOT IN ('', '0000-00-00'))" : '0 = 1';
         $appStatus = "LOWER(TRIM(COALESCE(ia.status, '')))";
@@ -472,7 +484,7 @@ class CompanyManager
                        COUNT(DISTINCT ia.application_id) AS total_applications,
                        COUNT(DISTINCT CASE WHEN {$interviewingCondition} THEN ia.application_id END) AS interviewing_candidates,
                        COUNT(DISTINCT CASE WHEN {$hiredCondition} THEN ia.application_id END) AS hired_candidates
-                FROM internships i {$ownerJoin}
+                FROM internships i {$ownerJoin} {$moderation['join']}
                 LEFT JOIN internship_applications ia ON ia.internship_id = i.id
                 {$interviewJoin}
                 WHERE {$ownerWhere}";
@@ -481,7 +493,7 @@ class CompanyManager
         $today = (new DateTimeImmutable('today', new DateTimeZone('Asia/Colombo')))->format('Y-m-d');
         $ownerValue = $normalized ? trim((string) $companyEmail) : trim((string) $companyName);
         if ($deadlineColumn === '') $stmt->bind_param('s', $ownerValue);
-        else $stmt->bind_param('sss', $today, $today, $ownerValue);
+        else $stmt->bind_param('ssss', $today, $today, $today, $ownerValue);
         if (!$stmt->execute()) throw new RuntimeException('Could not load company dashboard counts.');
         $row = $stmt->get_result()->fetch_assoc() ?: [];
         $stmt->close();
