@@ -298,9 +298,12 @@
             }
 
             if (blockedStatusBadge) {
-                const s = data.status || "Active";
-                blockedStatusBadge.textContent = s;
-                blockedStatusBadge.className = "delete-blocked-status-badge status " + s.toLowerCase();
+                const statusKey = String(data.status || "Active").toLowerCase();
+                const statusLabel = statusKey === "terminated"
+                    ? "Revoked"
+                    : statusKey.charAt(0).toUpperCase() + statusKey.slice(1);
+                blockedStatusBadge.textContent = statusLabel;
+                blockedStatusBadge.className = "delete-blocked-status-badge status " + statusKey;
             }
 
             if (blockedIcon) {
@@ -1346,6 +1349,11 @@
                 const status = data.status || "Active";
                 statusBadge.textContent = status;
                 statusBadge.className = "status-pill status-" + status.toLowerCase();
+            }
+            if (editBtn) {
+                const isRevoked = String(data.status || "").toLowerCase() === "revoked";
+                editBtn.hidden = isRevoked;
+                editBtn.style.display = isRevoked ? "none" : "inline-flex";
             }
 
             if (descEl) descEl.textContent = data.description || "No description provided.";

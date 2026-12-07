@@ -119,18 +119,30 @@ function normaliseInternshipDeadline($value)
 
 function effectiveCompanyInternshipStatus(array $internship)
 {
-    $deadline = strtotime($internship['deadline_date'] ?? $internship['deadline'] ?? '');
-    $deadlineOpen = $deadline !== false && $deadline >= strtotime('today');
+    $deadlineValue = $internship['deadline_date'] ?? $internship['deadline'] ?? '';
+    $deadline = $deadlineValue !== '' ? strtotime($deadlineValue) : false;
+    $deadlineExpired = $deadline !== false && $deadline < strtotime('today');
     $companyStatus = strtolower(trim((string) ($internship['company_status'] ?? $internship['status'] ?? '')));
     $moderationStatus = strtolower(trim((string) ($internship['moderation_status'] ?? '')));
     if (in_array($moderationStatus, ['suspended', 'terminated'], true)) return ucfirst($moderationStatus);
     if ($moderationStatus === 'active' && in_array($companyStatus, ['suspended', 'terminated'], true)) {
-        return $deadlineOpen ? 'Active' : 'Closed';
+        return $deadlineExpired ? 'Expired' : 'Active';
     }
-    if (in_array($companyStatus, ['active', 'closed', 'suspended', 'terminated'], true)) {
-        return $companyStatus === 'active' && !$deadlineOpen ? 'Closed' : ucfirst($companyStatus);
+    if ($companyStatus === 'active') {
+        return $deadlineExpired ? 'Expired' : 'Active';
     }
-    return $deadlineOpen ? 'Active' : 'Closed';
+    if (in_array($companyStatus, ['closed', 'suspended', 'terminated'], true)) {
+        return ucfirst($companyStatus);
+    }
+    if ($deadline !== false) {
+        return $deadlineExpired ? 'Expired' : 'Active';
+    }
+    return 'Closed';
+}
+
+function companyInternshipStatusLabel($status)
+{
+    return strtolower(trim((string) $status)) === 'terminated' ? 'Revoked' : $status;
 }
 
 function validateTechTags($raw)
@@ -389,9 +401,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_internship']) 
     if (!$internshipToUpdate) {
         $updateError = 'Internship not found.';
     } elseif (effectiveCompanyInternshipStatus($internshipToUpdate) === 'Terminated') {
-        $updateError = 'Terminated internships cannot be edited.';
+        $updateError = 'Revoked internships cannot be edited.';
     } else {
         $internshipToUpdate['status'] = effectiveCompanyInternshipStatus($internshipToUpdate);
+        if ($internshipToUpdate['status'] === 'Expired') {
+            $internshipToUpdate['status'] = 'Closed';
+        }
         $title = trim($_POST['title'] ?? '');
         $industry = trim($_POST['industry'] ?? '');
         $description = trim($_POST['description'] ?? '');
@@ -1272,8 +1287,9 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
 
                         <option value="closed">Closed</option>
+                <option value="expired">Expired</option>
                 <option value="suspended">Suspended</option>
-                <option value="terminated">Terminated</option>
+                <option value="revoked">Revoked</option>
             </select>
 
             <select id="workModeFilter" aria-label="Filter by Work Mode">
@@ -1550,7 +1566,8 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
 
                         $statusText = effectiveCompanyInternshipStatus($internship);
-                        $reactivationIsRequested = strtolower(trim((string) ($internship['reactivation_status'] ?? ''))) === 'requested';
+                        $statusLabel = companyInternshipStatusLabel($statusText);
+                        $editStatusText = $statusText === 'Expired' ? 'Closed' : $statusText;
 
 
 
@@ -1566,7 +1583,7 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                             class="internship-row"
 
-                            data-status="<?= strtolower($statusText) ?>"
+                            data-status="<?= strtolower($statusLabel) ?>"
 
                         >
 
@@ -1810,22 +1827,12 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                                 >
 
-
-
-                                    <?= $statusText ?>
-
-
+                                    <?= $statusLabel ?>
 
                                 </span>
-                                <?php if ($statusText === 'Suspended' && $reactivationIsRequested): ?>
-                                    <span class="reactivation-requested-badge">Reactivation Requested</span>
-                                    <span class="reactivation-awaiting-approval">Awaiting administrator approval</span>
+                                <?php if ($statusText === 'Suspended' && strtolower(trim((string) ($internship['reactivation_status'] ?? ''))) === 'requested'): ?>
+                                    <span class="reactivation-awaiting-approval">Reactivation requested</span>
                                 <?php endif; ?>
-
-
-
-
-
                             </td>
 
 
@@ -1855,7 +1862,7 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
                                         aria-label="View Internship"
                                         data-view-internship='<?= htmlspecialchars(json_encode([
                                             'id' => (int) $internship['id'],
-                                            'status' => $statusText,
+                                            'status' => $statusLabel,
                                             'title' => $internship['title'] ?? '',
                                             'company' => $internship['company'] ?? '',
                                             'industry' => $internship['industry'] ?? '',
@@ -1901,12 +1908,13 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                                         title="<?= $statusText === 'Suspended' ? 'Fix Internship' : 'Edit Internship' ?>"
                                         aria-label="<?= $statusText === 'Suspended' ? 'Fix Internship' : 'Edit Internship' ?>"
+                                        <?= $statusText === 'Suspended' ? 'hidden' : '' ?>
                                         data-internship-id="<?= (int) $internship['id'] ?>"
 
                                         data-edit-internship='<?= htmlspecialchars(json_encode([
 
                                             'id' => (int) $internship['id'],
-                                            'status' => $statusText,
+                                            'status' => $editStatusText,
                                             'title' => $internship['title'] ?? '',
                                             'industry' => $internship['industry'] ?? '',
                                             'description' => $internship['description'] ?? '',
