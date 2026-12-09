@@ -6,7 +6,7 @@ include "../../Config/db.php";
 
 include "../../Session/Session.php";
 
-require_once "../../Backend/CompanyBackend.php";
+require_once "../../Backend/Company/CompanyBackend.php";
 require_once "../../Backend/SkillCatalog.php";
 require_once "../../Backend/LocationCatalog.php";
 
@@ -63,11 +63,18 @@ $internshipCsrfToken = $_SESSION['company_internship_csrf'];
 $csrfError = '';
 $internshipPostActions = ['create_internship', 'update_internship', 'delete_internship', 'request_reactivation'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $submittedActionCount = 0;
     foreach ($internshipPostActions as $action) {
-        if (isset($_POST[$action]) && (!isset($_POST['csrf_token']) || !hash_equals($internshipCsrfToken, (string) $_POST['csrf_token']))) {
-            $csrfError = 'Your session security check failed. Please reload the page and try again.';
-            break;
-        }
+        if (isset($_POST[$action])) $submittedActionCount++;
+    }
+
+    $postedCsrfToken = $_POST['csrf_token'] ?? null;
+    if ($submittedActionCount > 0
+        && ($submittedActionCount !== 1
+            || !is_string($postedCsrfToken)
+            || $postedCsrfToken === ''
+            || !hash_equals($internshipCsrfToken, $postedCsrfToken))) {
+        $csrfError = 'Your session security check failed. Please reload the page and try again.';
     }
 }
 
@@ -85,26 +92,99 @@ $updateFormData = [];
    FILE UPLOAD HELPER
 ========================= */
 
+function internshipUploadMimeType($filePath)
+{
+    if (class_exists('finfo')) {
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mimeType = $finfo->file($filePath);
+        if (is_string($mimeType) && $mimeType !== '') return strtolower(trim($mimeType));
+    }
+
+    $imageInfo = @getimagesize($filePath);
+    if (is_array($imageInfo) && is_string($imageInfo['mime'] ?? null)) {
+        return strtolower(trim($imageInfo['mime']));
+    }
+
+    $file = fopen($filePath, 'rb');
+    if ($file === false) return '';
+    $signature = fread($file, 12);
+    fclose($file);
+    if (!is_string($signature)) return '';
+
+    if (strncmp($signature, '%PDF-', 5) === 0) return 'application/pdf';
+    if (substr($signature, 0, 8) === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") return 'application/x-ole-storage';
+    if (substr($signature, 0, 4) === "PK\x03\x04") return 'application/zip';
+    return '';
+}
+
+function internshipDocxArchiveIsValid($filePath)
+{
+    if (!class_exists('PharData')) return false;
+
+    try {
+        $archive = new PharData($filePath, FilesystemIterator::SKIP_DOTS, null, Phar::ZIP);
+        return isset($archive['[Content_Types].xml']) && isset($archive['word/document.xml']);
+    } catch (Throwable $exception) {
+        return false;
+    }
+}
+
+function validateInternshipUpload($filePath, $originalName, $type)
+{
+    if (!is_file($filePath)) return false;
+    $fileSize = filesize($filePath);
+    if ($fileSize === false || $fileSize < 1 || $fileSize > 10 * 1024 * 1024) return false;
+
+    $extension = strtolower(pathinfo((string) $originalName, PATHINFO_EXTENSION));
+    $allowedMimeTypes = [
+        'image' => [
+            'jpg' => ['image/jpeg'],
+            'jpeg' => ['image/jpeg'],
+            'png' => ['image/png'],
+            'webp' => ['image/webp'],
+        ],
+        'document' => [
+            'pdf' => ['application/pdf'],
+            'doc' => ['application/msword', 'application/x-ole-storage'],
+            'docx' => [
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/zip',
+                'application/x-zip',
+            ],
+        ],
+    ];
+
+    if (!isset($allowedMimeTypes[$type][$extension])) return false;
+    $mimeType = internshipUploadMimeType($filePath);
+    if (!in_array($mimeType, $allowedMimeTypes[$type][$extension], true)) return false;
+
+    return $extension !== 'docx' || internshipDocxArchiveIsValid($filePath);
+}
+
 function uploadInternshipFile($file, $type = 'document')
 {
-    if (!isset($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return '';
+    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return '';
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) return false;
-    if (($file['size'] ?? 0) > 10 * 1024 * 1024) return false;
 
-    $extension = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
-    $allowed = $type === 'image'
-        ? ['jpg', 'jpeg', 'png', 'webp']
-        : ['pdf', 'doc', 'docx'];
-
-    if (!in_array($extension, $allowed, true)) return false;
+    $temporaryPath = $file['tmp_name'] ?? '';
+    $originalName = $file['name'] ?? '';
+    if (!is_string($temporaryPath)
+        || $temporaryPath === ''
+        || !is_string($originalName)
+        || $originalName === ''
+        || !is_uploaded_file($temporaryPath)
+        || !validateInternshipUpload($temporaryPath, $originalName, $type)) {
+        return false;
+    }
 
     $folder = $type === 'image' ? 'internship_images' : 'internship_documents';
     $uploadDir = __DIR__ . '/../../Assets/Uploads/Company/' . $folder . '/';
 
     if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) return false;
 
-    $fileName = uniqid('internship_', true) . '.' . $extension;
-    if (!move_uploaded_file($file['tmp_name'], $uploadDir . $fileName)) return false;
+    $extension = strtolower(pathinfo((string) $originalName, PATHINFO_EXTENSION));
+    $fileName = 'internship_' . bin2hex(random_bytes(16)) . '.' . $extension;
+    if (!move_uploaded_file($temporaryPath, $uploadDir . $fileName)) return false;
 
     return 'Assets/Uploads/Company/' . $folder . '/' . $fileName;
 }
@@ -119,18 +199,30 @@ function normaliseInternshipDeadline($value)
 
 function effectiveCompanyInternshipStatus(array $internship)
 {
-    $deadline = strtotime($internship['deadline_date'] ?? $internship['deadline'] ?? '');
-    $deadlineOpen = $deadline !== false && $deadline >= strtotime('today');
+    $deadlineValue = $internship['deadline_date'] ?? $internship['deadline'] ?? '';
+    $deadline = $deadlineValue !== '' ? strtotime($deadlineValue) : false;
+    $deadlineExpired = $deadline !== false && $deadline < strtotime('today');
     $companyStatus = strtolower(trim((string) ($internship['company_status'] ?? $internship['status'] ?? '')));
     $moderationStatus = strtolower(trim((string) ($internship['moderation_status'] ?? '')));
     if (in_array($moderationStatus, ['suspended', 'terminated'], true)) return ucfirst($moderationStatus);
     if ($moderationStatus === 'active' && in_array($companyStatus, ['suspended', 'terminated'], true)) {
-        return $deadlineOpen ? 'Active' : 'Closed';
+        return $deadlineExpired ? 'Expired' : 'Active';
     }
-    if (in_array($companyStatus, ['active', 'closed', 'suspended', 'terminated'], true)) {
-        return $companyStatus === 'active' && !$deadlineOpen ? 'Closed' : ucfirst($companyStatus);
+    if ($companyStatus === 'active') {
+        return $deadlineExpired ? 'Expired' : 'Active';
     }
-    return $deadlineOpen ? 'Active' : 'Closed';
+    if (in_array($companyStatus, ['closed', 'suspended', 'terminated'], true)) {
+        return ucfirst($companyStatus);
+    }
+    if ($deadline !== false) {
+        return $deadlineExpired ? 'Expired' : 'Active';
+    }
+    return 'Closed';
+}
+
+function companyInternshipStatusLabel($status)
+{
+    return strtolower(trim((string) $status)) === 'terminated' ? 'Revoked' : $status;
 }
 
 function validateTechTags($raw)
@@ -389,9 +481,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_internship']) 
     if (!$internshipToUpdate) {
         $updateError = 'Internship not found.';
     } elseif (effectiveCompanyInternshipStatus($internshipToUpdate) === 'Terminated') {
-        $updateError = 'Terminated internships cannot be edited.';
+        $updateError = 'Revoked internships cannot be edited.';
     } else {
         $internshipToUpdate['status'] = effectiveCompanyInternshipStatus($internshipToUpdate);
+        if ($internshipToUpdate['status'] === 'Expired') {
+            $internshipToUpdate['status'] = 'Closed';
+        }
         $title = trim($_POST['title'] ?? '');
         $industry = trim($_POST['industry'] ?? '');
         $description = trim($_POST['description'] ?? '');
@@ -744,7 +839,7 @@ $successMessages = [
     'updated' => 'Internship updated successfully',
 
     'deleted' => 'Internship deleted successfully',
-    'reactivation_requested' => 'Your request has been sent to the administrator for review.',
+    'reactivation_requested' => 'Your reactivation request has been successfully submitted. Please wait for administrator approval.',
     'status_updated' => 'Internship status updated.',
 
 ];
@@ -756,6 +851,7 @@ if ($csrfError !== '' && isset($_POST['request_reactivation'])) {
 } elseif (($_GET['notice'] ?? '') === 'reactivation_unavailable') {
     $requestActionError = 'The request could not be submitted. Please try again.';
 }
+$showReactivationSuccess = (($_GET['notice'] ?? '') === 'reactivation_requested' && $requestActionError === '');
 $pageError = $requestActionError !== '' ? '' : $csrfError;
 if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
     $pageError = 'This status change is not allowed. Active status requires a valid future deadline.';
@@ -773,7 +869,7 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
 
 
-    <?php if ($successMessage !== '' || $requestActionError !== ''): ?>
+    <?php if (($successMessage !== '' || $requestActionError !== '') && !$showReactivationSuccess): ?>
 
         <div class="company-toast<?= $requestActionError !== '' ? ' company-toast--error' : (($_GET['success'] ?? '') === 'deleted' ? ' company-toast--deleted' : '') ?>" id="companyToast" role="status" aria-live="polite" aria-atomic="true">
 
@@ -805,6 +901,19 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
         </div>
 
+    <?php endif; ?>
+    <?php if ($showReactivationSuccess): ?>
+        <div class="reactivation-request-modal reactivation-success-modal" id="reactivationSuccessModal" role="dialog" aria-modal="true" aria-labelledby="reactivationSuccessTitle" aria-describedby="reactivationSuccessMessage">
+            <div class="reactivation-request-modal__backdrop"></div>
+            <section class="reactivation-request-modal__panel" role="document">
+                <div class="reactivation-request-modal__icon" aria-hidden="true"><span class="material-symbols-outlined">check_circle</span></div>
+                <h2 id="reactivationSuccessTitle">Reactivation Request Sent</h2>
+                <p id="reactivationSuccessMessage"><?= htmlspecialchars($successMessage, ENT_QUOTES, 'UTF-8') ?></p>
+                <div class="reactivation-request-modal__actions">
+                    <button type="button" class="primary-btn" id="reactivationSuccessDone">Done</button>
+                </div>
+            </section>
+        </div>
     <?php endif; ?>
     <?php if ($pageError !== ''): ?><div class="internship-inline-error" role="alert"><?= htmlspecialchars($pageError) ?></div><?php endif; ?>
     <div class="internship-inline-error" id="deleteValidationMessage" role="alert" hidden></div>
@@ -1272,8 +1381,9 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
 
                         <option value="closed">Closed</option>
+                <option value="expired">Expired</option>
                 <option value="suspended">Suspended</option>
-                <option value="terminated">Terminated</option>
+                <option value="revoked">Revoked</option>
             </select>
 
             <select id="workModeFilter" aria-label="Filter by Work Mode">
@@ -1550,7 +1660,8 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
 
                         $statusText = effectiveCompanyInternshipStatus($internship);
-                        $reactivationIsRequested = strtolower(trim((string) ($internship['reactivation_status'] ?? ''))) === 'requested';
+                        $statusLabel = companyInternshipStatusLabel($statusText);
+                        $editStatusText = $statusText === 'Expired' ? 'Closed' : $statusText;
 
 
 
@@ -1566,7 +1677,7 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                             class="internship-row"
 
-                            data-status="<?= strtolower($statusText) ?>"
+                            data-status="<?= strtolower($statusLabel) ?>"
 
                         >
 
@@ -1810,22 +1921,12 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                                 >
 
-
-
-                                    <?= $statusText ?>
-
-
+                                    <?= $statusLabel ?>
 
                                 </span>
-                                <?php if ($statusText === 'Suspended' && $reactivationIsRequested): ?>
-                                    <span class="reactivation-requested-badge">Reactivation Requested</span>
-                                    <span class="reactivation-awaiting-approval">Awaiting administrator approval</span>
+                                <?php if ($statusText === 'Suspended' && strtolower(trim((string) ($internship['reactivation_status'] ?? ''))) === 'requested'): ?>
+                                    <span class="reactivation-awaiting-approval">Reactivation requested</span>
                                 <?php endif; ?>
-
-
-
-
-
                             </td>
 
 
@@ -1855,7 +1956,7 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
                                         aria-label="View Internship"
                                         data-view-internship='<?= htmlspecialchars(json_encode([
                                             'id' => (int) $internship['id'],
-                                            'status' => $statusText,
+                                            'status' => $statusLabel,
                                             'title' => $internship['title'] ?? '',
                                             'company' => $internship['company'] ?? '',
                                             'industry' => $internship['industry'] ?? '',
@@ -1901,12 +2002,13 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                                         title="<?= $statusText === 'Suspended' ? 'Fix Internship' : 'Edit Internship' ?>"
                                         aria-label="<?= $statusText === 'Suspended' ? 'Fix Internship' : 'Edit Internship' ?>"
+                                        <?= $statusText === 'Suspended' ? 'hidden' : '' ?>
                                         data-internship-id="<?= (int) $internship['id'] ?>"
 
                                         data-edit-internship='<?= htmlspecialchars(json_encode([
 
                                             'id' => (int) $internship['id'],
-                                            'status' => $statusText,
+                                            'status' => $editStatusText,
                                             'title' => $internship['title'] ?? '',
                                             'industry' => $internship['industry'] ?? '',
                                             'description' => $internship['description'] ?? '',
@@ -1941,15 +2043,20 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 
                                     </button><?php endif; ?>
 
-                                    <?php if ($statusText === 'Suspended'): ?>
-                                        <button type="button" class="view-reason-action" data-admin-reason="<?= htmlspecialchars($internship['admin_reason'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-reason-title="Internship Suspended" data-moderation-date="<?= htmlspecialchars($internship['suspended_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-moderation-status="Suspended" data-reactivation-status="<?= htmlspecialchars($internship['reactivation_status'] ?? '', ENT_QUOTES, 'UTF-8') ?>" aria-label="View Admin reason" title="Admin Reason"><span class="material-symbols-outlined">info</span></button>
-                                        <?php if ($reactivationIsRequested): ?>
-                                            <button type="button" class="request-reactivation-action is-submitted" disabled aria-disabled="true" aria-label="Request Submitted; awaiting administrator approval" title="A reactivation request is pending administrator review"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>Request Submitted</span></button>
-                                        <?php else: ?>
-                                            <button type="button" class="request-reactivation-action" data-open-reactivation-modal data-internship-id="<?= (int) $internship['id'] ?>" data-internship-title="<?= htmlspecialchars($internship['title'] ?? 'Internship Opportunity', ENT_QUOTES, 'UTF-8') ?>" aria-label="Request Reactivation" title="Submit this suspended internship for administrator review"><span class="material-symbols-outlined" aria-hidden="true">restart_alt</span><span>Request Reactivation</span></button>
-                                        <?php endif; ?>
-                                    <?php elseif ($statusText === 'Terminated'): ?>
-                                        <button type="button" class="view-reason-action" data-admin-reason="<?= htmlspecialchars($internship['admin_reason'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-reason-title="Internship Terminated" data-moderation-date="<?= htmlspecialchars($internship['suspended_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-moderation-status="Terminated" data-reactivation-status="<?= htmlspecialchars($internship['reactivation_status'] ?? '', ENT_QUOTES, 'UTF-8') ?>" aria-label="View Admin reason" title="Admin Reason"><span class="material-symbols-outlined">info</span></button>
+                                    <?php if (in_array($statusText, ['Suspended', 'Terminated'], true)): ?>
+                                        <button
+                                            type="button"
+                                            class="view-reason-action"
+                                            data-admin-reason="<?= htmlspecialchars($internship['admin_reason'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-reason-title="<?= $statusText === 'Terminated' ? 'Internship Permanently Revoked' : 'Internship Suspended' ?>"
+                                            data-moderation-date="<?= htmlspecialchars($internship['suspended_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-moderation-status="<?= $statusText ?>"
+                                            data-reactivation-status="<?= htmlspecialchars($internship['reactivation_status'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                            data-internship-id="<?= (int) $internship['id'] ?>"
+                                            data-internship-title="<?= htmlspecialchars($internship['title'] ?? 'Internship Opportunity', ENT_QUOTES, 'UTF-8') ?>"
+                                            aria-label="<?= $statusText === 'Terminated' ? 'View revocation reason' : 'Review suspension steps' ?>"
+                                            title="<?= $statusText === 'Terminated' ? 'View revocation reason' : 'Review suspension steps' ?>"
+                                        ><span class="material-symbols-outlined"><?= $statusText === 'Terminated' ? 'info' : 'gavel' ?></span></button>
                                     <?php endif; ?>
 
 
@@ -2646,11 +2753,76 @@ if ($pageError === '' && ($_GET['notice'] ?? '') === 'status_rejected') {
 <div class="admin-reason-modal" id="adminReasonModal" role="dialog" aria-modal="true" aria-labelledby="adminReasonTitle" aria-hidden="true" hidden>
     <div class="admin-reason-modal__backdrop" data-reason-close></div>
     <section class="admin-reason-modal__panel" role="document">
-        <h2 id="adminReasonTitle">Internship Suspended</h2>
-        <p class="admin-reason-modal__reason" id="adminReasonDate"></p>
-        <p class="admin-reason-modal__reason" id="adminReactivationStatus"></p>
-        <p class="admin-reason-modal__reason" id="adminReasonText"></p>
-        <div class="admin-reason-modal__actions"><button type="button" class="secondary-btn" data-reason-close>Close</button><button type="button" class="primary-btn" id="fixSuspendedInternship">Fix Internship</button></div>
+        <header class="suspension-flow__header">
+            <span class="material-symbols-outlined suspension-flow__icon" aria-hidden="true">pause_circle</span>
+            <div class="suspension-flow__heading">
+                <span class="suspension-flow__kicker" id="suspensionFlowContext">Administrative review</span>
+                <h2 id="adminReasonTitle">Internship Suspended</h2>
+                <p id="adminReasonInternshipTitle"></p>
+            </div>
+            <button type="button" class="suspension-flow__close" id="suspensionFlowClose" data-reason-close aria-label="Close dialog">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </header>
+
+        <div class="suspension-flow__steps" id="suspensionFlowSteps">
+            <div class="suspension-flow__step" data-suspension-step="1"><span>1</span> Admin's Reason</div>
+            <span class="suspension-flow__step-line" aria-hidden="true"></span>
+            <div class="suspension-flow__step" data-suspension-step="2"><span>2</span> Fix Internship</div>
+            <span class="suspension-flow__step-line" aria-hidden="true"></span>
+            <div class="suspension-flow__step" data-suspension-step="3"><span>3</span> Request Reactivation</div>
+        </div>
+
+        <p class="suspension-flow__pending" id="suspensionPendingMessage" hidden>
+            <span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>
+            A reactivation request is pending administrator review.
+        </p>
+
+        <div class="suspension-flow__body">
+            <section class="suspension-flow__panel" data-suspension-panel="1">
+                <div class="suspension-flow__reason">
+                    <strong>Administrator's Reason</strong>
+                    <p id="adminReasonText"></p>
+                </div>
+                <p class="suspension-flow__date" id="adminReasonDate"></p>
+                <p class="suspension-flow__permanent" id="revokedExplanation" hidden>
+                    This internship has been permanently revoked. It cannot be edited or submitted for reactivation.
+                </p>
+            </section>
+
+            <section class="suspension-flow__panel" data-suspension-panel="2" hidden>
+                <p class="suspension-flow__copy">
+                    Correct the details identified by the administrator using the existing internship editor and save valid changes.
+                </p>
+                <p class="suspension-flow__corrections" id="suspensionCorrectionsMessage">Save valid corrections before continuing.</p>
+                <button type="button" class="primary-btn suspension-flow__action" id="fixSuspendedInternship">
+                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                    Fix Internship
+                </button>
+            </section>
+
+            <section class="suspension-flow__panel" data-suspension-panel="3" hidden>
+                <p class="suspension-flow__copy">
+                    Submit the saved corrections for administrator review. The internship will remain suspended until a decision is made.
+                </p>
+                <button type="button" class="primary-btn suspension-flow__action" id="suspensionRequestAction" data-open-reactivation-modal>
+                    <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+                    Request Reactivation
+                </button>
+            </section>
+        </div>
+
+        <footer class="suspension-flow__footer">
+            <button type="button" class="suspension-flow__button suspension-flow__button--secondary" id="suspensionFlowBack" hidden>
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Back
+            </button>
+            <div class="suspension-flow__footer-right">
+                <button type="button" class="suspension-flow__button suspension-flow__button--secondary" data-reason-close>Close</button>
+                <button type="button" class="suspension-flow__button suspension-flow__button--primary" id="suspensionFlowNext">
+                    Next <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </button>
+            </div>
+        </footer>
     </section>
 </div>
 

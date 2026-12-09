@@ -1684,8 +1684,29 @@ input:disabled {
 
 .status.active { background: #e4f7eb; color: #26734d; border-color: #c5ead3; }
 .status.closed { background: #f1f3f5; color: #596273; border-color: #dfe3e8; }
+.status.expired { background: #eef2ff; color: #4f46e5; border-color: #c7d2fe; }
 .status.suspended { background: #fff4d6; color: #8a6100; border-color: #f2d98f; }
 .status.terminated { background: #fde8e8; color: #a83232; border-color: #f3c5c5; }
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 94px;
+    min-height: 30px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+.status-pill.status-active { background: #e4f7eb; color: #26734d; border-color: #c5ead3; }
+.status-pill.status-closed { background: #f1f3f5; color: #596273; border-color: #dfe3e8; }
+.status-pill.status-expired { background: #eef2ff; color: #4f46e5; border-color: #c7d2fe; }
+.status-pill.status-suspended { background: #fff4d6; color: #8a6100; border-color: #f2d98f; }
+.status-pill.status-revoked { background: #fde8e8; color: #a83232; border-color: #f3c5c5; }
 
 .action-buttons {
     display: flex;
@@ -1700,6 +1721,7 @@ input:disabled {
 }
 
 .action-buttons .delete-form { display: contents; }
+.action-buttons .edit-action[hidden] { display: none !important; }
 .action-buttons a,
 .action-buttons .view-action,
 .action-buttons .edit-action,
@@ -1802,12 +1824,76 @@ input:disabled {
 .admin-reason-modal[hidden] { display: none; }
 .admin-reason-modal { position: fixed; z-index: 1360; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .admin-reason-modal__backdrop { position: absolute; inset: 0; background: rgba(15, 30, 55, .52); backdrop-filter: blur(4px); }
-.admin-reason-modal__panel { position: relative; z-index: 1; width: min(460px, 100%); padding: 30px; background: #fff; border: 1px solid #dfe6f0; border-radius: 16px; box-shadow: 0 24px 60px rgba(10, 31, 60, .25); }
-.admin-reason-modal__panel h2 { margin: 0; color: #102d58; font-size: 21px; }
-.admin-reason-modal__reason { margin: 14px 0 0; color: #526176; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
-.admin-reason-modal__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
-.admin-reason-modal__actions button { min-width: 120px; }
-.admin-reason-modal__actions #fixSuspendedInternship[hidden] { display: none; }
+.admin-reason-modal__panel {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: min(640px, 100%);
+    max-height: 90vh;
+    overflow: hidden;
+    padding: 0;
+    background: #fff;
+    border: 1px solid #dfe6f0;
+    border-radius: 18px;
+    box-shadow: 0 24px 60px rgba(10, 31, 60, .25);
+}
+.suspension-flow__header { display: flex; align-items: flex-start; gap: 14px; padding: 20px 24px 14px; }
+.suspension-flow__icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: 0 0 44px; border-radius: 12px; background: #fef3c7; color: #d97706; font-size: 26px; }
+.suspension-flow__heading { flex: 1; min-width: 0; }
+.suspension-flow__kicker { color: #b45309; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.suspension-flow__heading h2 { margin: 4px 0 0; color: #111827; font-size: 18px; line-height: 1.35; }
+.suspension-flow__heading p { margin: 3px 0 0; color: #64748b; font-size: 13px; overflow-wrap: anywhere; }
+.suspension-flow__close { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: #f1f5f9; color: #475569; cursor: pointer; }
+.suspension-flow__close .material-symbols-outlined { font-size: 19px; }
+.suspension-flow__steps { display: flex; align-items: center; gap: 8px; padding: 0 24px 14px; border-bottom: 1px solid #eef0f3; }
+.suspension-flow__steps[hidden] { display: none; }
+.suspension-flow__step { display: flex; align-items: center; gap: 6px; color: #9ca3af; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.suspension-flow__step > span { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #f1f5f9; color: #64748b; font-size: 11px; }
+.suspension-flow__step.is-active { color: #1e3a5f; }
+.suspension-flow__step.is-active > span { background: #1e3a5f; color: #fff; }
+.suspension-flow__step.is-done > span { background: #16a34a; color: #fff; }
+.suspension-flow__step-line { flex: 1; min-width: 12px; height: 2px; border-radius: 2px; background: #eef0f3; }
+.suspension-flow__pending { display: flex; align-items: center; gap: 8px; margin: 16px 24px 0; padding: 11px 13px; border: 1px solid #bfdbfe; border-radius: 10px; background: #eff6ff; color: #1e40af; font-size: 13px; line-height: 1.45; }
+.suspension-flow__pending[hidden] { display: none; }
+.suspension-flow__pending .material-symbols-outlined { flex: 0 0 auto; font-size: 18px; }
+.suspension-flow__body { padding: 18px 24px; overflow-y: auto; }
+.suspension-flow__panel[hidden] { display: none; }
+.suspension-flow__reason { padding: 15px 16px; border: 1px solid #fde68a; border-radius: 12px; background: #fffbeb; }
+.suspension-flow__reason strong { color: #92400e; font-size: 13px; }
+.suspension-flow__reason p { margin: 8px 0 0; color: #451a03; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.suspension-flow__date { margin: 10px 0 0; color: #64748b; font-size: 12px; }
+.suspension-flow__copy { margin: 0 0 16px; color: #526176; font-size: 13px; line-height: 1.6; }
+.suspension-flow__corrections { margin: -6px 0 16px; color: #64748b; font-size: 12px; line-height: 1.5; }
+.suspension-flow__corrections[hidden] { display: none; }
+.suspension-flow__permanent { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #fecaca; border-radius: 10px; background: #fef2f2; color: #991b1b; font-size: 13px; line-height: 1.5; }
+.suspension-flow__permanent[hidden] { display: none; }
+.suspension-flow__action { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 15px; border: 0; border-radius: 8px; background: #1e3a5f; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+.suspension-flow__action:hover { background: #16304d; }
+.suspension-flow__action .material-symbols-outlined { font-size: 17px; }
+.suspension-flow__action[hidden] { display: none; }
+.suspension-flow__footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 24px 18px; border-top: 1px solid #eef0f3; }
+.suspension-flow__footer-right { display: flex; gap: 10px; margin-left: auto; }
+.suspension-flow__button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.suspension-flow__button--secondary { background: #f1f5f9; color: #334155; }
+.suspension-flow__button--secondary:hover { background: #e2e8f0; }
+.suspension-flow__button--primary { background: #1e3a5f; color: #fff; }
+.suspension-flow__button--primary:hover { background: #16304d; }
+.suspension-flow__button:disabled,
+.suspension-flow__action:disabled { opacity: .55; cursor: not-allowed; }
+.suspension-flow__button--primary:disabled { background: #94a3b8; }
+.suspension-flow__button .material-symbols-outlined { font-size: 17px; }
+.suspension-flow__button[hidden] { display: none; }
+
+@media (max-width: 560px) {
+    .suspension-flow__step { gap: 0; font-size: 0; }
+    .suspension-flow__step > span { font-size: 11px; }
+    .suspension-flow__header { padding: 18px 16px 12px; }
+    .suspension-flow__steps { padding: 0 16px 12px; }
+    .suspension-flow__body { padding: 16px; }
+    .suspension-flow__pending { margin: 14px 16px 0; }
+    .suspension-flow__footer { padding: 12px 16px 16px; }
+}
 
 /* =========================================================
    VIEW INTERNSHIP MODAL STYLING
@@ -2230,7 +2316,11 @@ input:disabled {
 .action-buttons .request-reactivation-action.is-submitted,
 .action-buttons .request-reactivation-action.is-submitted:disabled { min-width: 148px; color: #166534; background: #f0fdf4; border-color: #bbf7d0; cursor: default; opacity: 1; box-shadow: none; }
 .action-buttons .request-reactivation-action.is-submitted .material-symbols-outlined { color: #16a34a; }
-.reactivation-awaiting-approval { display: block; margin-top: 5px; color: #64748b; font-size: 10px; line-height: 1.35; text-align: center; }
+.reactivation-awaiting-approval { display: block; margin-top: 5px; color: #64748b; font-size: 11px; line-height: 1.35; text-align: left; }
+.reactivation-success-modal .reactivation-request-modal__icon { background: #ecfdf3; color: #15803d; }
+.reactivation-success-modal .reactivation-request-modal__panel > p { margin-bottom: 22px; }
+.reactivation-success-modal .reactivation-request-modal__actions { margin-top: 0; }
+.reactivation-success-modal .reactivation-request-modal__actions button { min-width: 100px; }
 
 .reactivation-request-modal { animation: reactivationOverlayIn .2s ease both; }
 .reactivation-request-modal__panel { animation: reactivationPanelIn .22s ease both; }

@@ -1,7 +1,7 @@
 <?php
 include "../../Config/db.php";
 include "../../Session/Session.php";
-require_once "../../Backend/CompanyBackend.php";
+require_once "../../Backend/Company/CompanyBackend.php";
 require_role('company');
 $user = current_user();
 $companyEmail = $user['email'] ?? $user['Email'] ?? '';
@@ -40,16 +40,27 @@ function companyDashboardApplicationStatus(array $application)
 
 function companyDashboardInternshipStatus(array $internship)
 {
-    $storedStatus = strtolower(trim((string) ($internship['stored_status'] ?? '')));
-    $deadline = trim((string) ($internship['deadline_date'] ?? ''));
-    $today = (new DateTimeImmutable('today', new DateTimeZone('Asia/Colombo')))->format('Y-m-d');
-    $deadlineTimestamp = $deadline !== '' ? strtotime($deadline) : false;
-    $deadlineActive = $deadlineTimestamp !== false && date('Y-m-d', $deadlineTimestamp) >= $today;
-    if (in_array($storedStatus, ['active', 'closed', 'suspended', 'terminated'], true)) {
-        if ($storedStatus === 'active' && $deadlineActive) return 'Active';
-        return in_array($storedStatus, ['suspended', 'terminated'], true) ? ucfirst($storedStatus) : 'Closed';
+    $deadlineValue = $internship['deadline_date'] ?? $internship['deadline'] ?? '';
+    $deadline = $deadlineValue !== '' ? strtotime($deadlineValue) : false;
+    $deadlineExpired = $deadline !== false && $deadline < strtotime('today');
+    $companyStatus = strtolower(trim((string) ($internship['stored_status'] ?? $internship['company_status'] ?? '')));
+    $moderationStatus = strtolower(trim((string) ($internship['moderation_status'] ?? '')));
+
+    if (in_array($moderationStatus, ['suspended', 'terminated'], true)) {
+        $status = ucfirst($moderationStatus);
+    } elseif ($moderationStatus === 'active' && in_array($companyStatus, ['suspended', 'terminated'], true)) {
+        $status = $deadlineExpired ? 'Expired' : 'Active';
+    } elseif ($companyStatus === 'active') {
+        $status = $deadlineExpired ? 'Expired' : 'Active';
+    } elseif (in_array($companyStatus, ['closed', 'suspended', 'terminated'], true)) {
+        $status = ucfirst($companyStatus);
+    } elseif ($deadline !== false) {
+        $status = $deadlineExpired ? 'Expired' : 'Active';
+    } else {
+        $status = 'Closed';
     }
-    return $deadlineActive ? 'Active' : 'Closed';
+
+    return $status === 'Terminated' ? 'Revoked' : $status;
 }
 
 foreach ($recentApplications as &$application) $application['display_status'] = companyDashboardApplicationStatus($application);
@@ -69,23 +80,6 @@ include "../../Includes/actor_sidebar/company_sidebar.php";
 include "../../Includes/actor_layout/actor_header.php";
 ?>
 
-<style>
-    body.company-boost-modal-open { overflow: hidden; }
-    .company-boost-modal[hidden] { display: none; }
-    .company-boost-modal { position: fixed; z-index: 1300; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
-    .company-boost-modal__backdrop { position: absolute; inset: 0; background: rgba(15, 30, 55, 0.52); backdrop-filter: blur(4px); }
-    .company-boost-modal__panel { position: relative; z-index: 1; width: min(430px, 100%); padding: 32px; text-align: center; background: #ffffff; border: 1px solid #dfe6f0; border-radius: 16px; box-shadow: 0 24px 60px rgba(10, 31, 60, 0.25); }
-    .company-boost-modal__close { position: absolute; top: 16px; right: 16px; width: 34px; height: 34px; padding: 0; border: 1px solid #dfe5ed; border-radius: 8px; background: #ffffff; color: #526176; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-    .company-boost-modal__close:hover { background: #f4f7fb; color: #18345f; }
-    .company-boost-modal__icon { width: 56px; height: 56px; margin: 0 auto 18px; border-radius: 50%; background: #fff3df; color: #c77c23; display: flex; align-items: center; justify-content: center; }
-    .company-boost-modal__icon .material-symbols-outlined { font-size: 28px; }
-    .company-boost-modal h2 { margin: 0; color: #102d58; font-size: 22px; font-weight: 800; }
-    .company-boost-modal p { margin: 10px 0 24px; color: #6b7280; font-size: 14px; line-height: 1.55; }
-    .company-boost-modal__button { width: 100%; min-height: 46px; border: 1px solid #244274; border-radius: 8px; background: #244274; color: #ffffff; font-family: "Inter", sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .company-boost-modal__button:hover { background: #18345f; }
-    @media (max-width: 560px) { .company-boost-modal { padding: 18px; } .company-boost-modal__panel { padding: 30px 20px 22px; } }
-</style>
-
 <main class="content">
     <div class="company-dashboard-container">
         <div class="company-dashboard-header">
@@ -103,10 +97,7 @@ include "../../Includes/actor_layout/actor_header.php";
                     <?php endif; ?>
                 </div>
                 <div class="company-badge-info">
-                    <div class="company-badge-name">
-                        <h3><?php echo htmlspecialchars($company_display_name); ?></h3>
-                        <?php if (strtolower(trim((string) ($company['Status'] ?? ''))) === 'verified'): ?><span class="verified-icon material-symbols-outlined" title="Verified employer">verified</span><?php endif; ?>
-                    </div>
+                    <h3><?php echo htmlspecialchars($company_display_name); ?></h3>
                     <div class="company-badge-meta">
                         <?php if (!empty($company['location'])): ?><span class="meta-tag"><span class="material-symbols-outlined">location_on</span><?= htmlspecialchars($company['location']) ?></span><?php endif; ?>
                         <?php if (!empty($company['companytype'])): ?><span class="meta-tag"><span class="material-symbols-outlined">business</span><?= htmlspecialchars($company['companytype']) ?></span><?php endif; ?>
@@ -311,50 +302,6 @@ include "../../Includes/actor_layout/actor_header.php";
 
     </div>
 </main>
-
-<div class="company-boost-modal" id="boostListingModal" role="dialog" aria-modal="true" aria-labelledby="boostListingModalTitle" aria-hidden="true" hidden>
-    <div class="company-boost-modal__backdrop" data-boost-modal-close></div>
-    <section class="company-boost-modal__panel" role="document">
-        <button type="button" class="company-boost-modal__close" data-boost-modal-close aria-label="Close boost listing information">
-            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-        </button>
-        <div class="company-boost-modal__icon" aria-hidden="true">
-            <span class="material-symbols-outlined">campaign</span>
-        </div>
-        <h2 id="boostListingModalTitle">Boost Listings</h2>
-        <p>Boosting listings is not available yet. This feature is being prepared to help your internships reach more candidates.</p>
-        <button type="button" class="company-boost-modal__button" data-boost-modal-close>Close</button>
-    </section>
-</div>
-
-<script>
-    (function () {
-        const modal = document.getElementById('boostListingModal');
-        const openButton = document.getElementById('openBoostListingModal');
-        if (!modal || !openButton) return;
-
-        let lastFocusedElement = null;
-        function closeModal() {
-            modal.hidden = true;
-            modal.setAttribute('aria-hidden', 'true');
-            document.body.classList.remove('company-boost-modal-open');
-            if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') lastFocusedElement.focus();
-        }
-        openButton.addEventListener('click', function () {
-            lastFocusedElement = document.activeElement;
-            modal.hidden = false;
-            modal.setAttribute('aria-hidden', 'false');
-            document.body.classList.add('company-boost-modal-open');
-            modal.querySelector('.company-boost-modal__button').focus();
-        });
-        modal.querySelectorAll('[data-boost-modal-close]').forEach(function (closeButton) {
-            closeButton.addEventListener('click', closeModal);
-        });
-        document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape' && !modal.hidden) closeModal();
-        });
-    })();
-</script>
 
 <script src="../../Assets/JS/Company/dashboard.js?v=<?php echo time(); ?>"></script>
 

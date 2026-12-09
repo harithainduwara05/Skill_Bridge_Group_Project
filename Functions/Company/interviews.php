@@ -3,7 +3,7 @@ ob_start();
 
 include "../../Config/db.php";
 include "../../Session/Session.php";
-require_once "../../Backend/CompanyBackend.php";
+require_once "../../Backend/Company/CompanyBackend.php";
 
 require_role('company');
 
@@ -59,14 +59,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['interview_action'])) 
                 $dateErrors = DateTime::getLastErrors();
                 $validDate = $date && (!$dateErrors || (!$dateErrors['warning_count'] && !$dateErrors['error_count']))
                     && $date->format('Y-m-d') === $details['interview_date'];
-                $timePattern = '/^(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM)(?:\s*-\s*(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM))?$/i';
-                $validTime = preg_match($timePattern, $details['interview_time']) === 1;
+                $validTime = CompanyManager::isValidInterviewTimeRange($details['interview_time']);
                 $validLocation = preg_match('/\p{L}/u', $details['interview_link']) === 1;
                 $validMeetingLink = preg_match('/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/', $details['interview_link']) === 1;
                 if (!$validDate || $details['interview_date'] < $interviewTodayString || $details['interview_date'] > $interviewLatestDate) {
                     $flash['message'] = 'Choose a valid interview date within the next year.';
                 } elseif (!$validTime) {
-                    $flash['message'] = 'Enter the interview time, for example 10:30 AM - 11:30 AM.';
+                    $flash['message'] = 'Enter a valid interview time range with the end after the start, for example 10:30 AM - 11:30 AM.';
                 } elseif (!in_array($details['interview_type'], $interviewTypes, true)) {
                     $flash['message'] = 'Choose a valid interview type.';
                 } elseif (strlen($details['interview_link']) < 3 || strlen($details['interview_link']) > 255) {
@@ -229,6 +228,10 @@ include "../../Includes/actor_layout/actor_header.php";
                 </p>
 
             </div>
+            <a class="schedule-interview-btn" href="applications.php">
+                <span class="material-symbols-outlined" aria-hidden="true">event_available</span>
+                Schedule from Applications
+            </a>
 
         </section>
 
@@ -311,6 +314,7 @@ include "../../Includes/actor_layout/actor_header.php";
                     <option value="all">All Modes</option>
                     <option value="video">Online / Video</option>
                     <option value="in-person">In-Person</option>
+                    <option value="phone">Phone</option>
                 </select>
                 <button type="button" class="interviews-reset-btn" id="resetInterviewToolbarBtn" title="Reset filters">
                     <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
@@ -441,169 +445,6 @@ include "../../Includes/actor_layout/actor_header.php";
     </div>
 
 </main>
-
-
-
-<!-- =========================================================
-     SCHEDULE INTERVIEW MODAL
-========================================================= -->
-
-<div class="interview-modal-overlay" id="scheduleInterviewModal">
-
-    <div class="interview-modal">
-
-        <div class="interview-modal-header">
-
-            <div>
-
-                <span class="modal-label">
-                    INTERVIEW MANAGEMENT
-                </span>
-
-                <h2>
-                    Schedule Interview
-                </h2>
-
-                <p>
-                    Add a new interview to your recruitment schedule.
-                </p>
-
-            </div>
-
-            <button
-                type="button"
-                class="modal-close-btn"
-                data-close-modal>
-
-                <span class="material-symbols-outlined">
-                    close
-                </span>
-
-            </button>
-
-        </div>
-
-
-        <form id="scheduleInterviewForm">
-
-            <div class="modal-form-grid">
-
-                <div class="form-group full-width">
-
-                    <label for="scheduleCandidate">
-                        Candidate
-                    </label>
-
-                    <input type="text" id="scheduleCandidate" readonly>
-
-                </div>
-
-                <div class="form-group full-width">
-
-                    <label for="scheduleInternship">
-                        Internship
-                    </label>
-
-                    <input type="text" id="scheduleInternship" readonly>
-
-                </div>
-
-
-                <div class="form-group">
-
-                    <label for="scheduleDate">
-                        Date
-                    </label>
-
-                    <input
-                        type="date"
-                        id="scheduleDate"
-                        required>
-
-                </div>
-
-
-                <div class="form-group">
-
-                    <label for="scheduleTime">
-                        Time
-                    </label>
-
-                    <input
-                        type="time"
-                        id="scheduleTime"
-                        required>
-
-                </div>
-
-
-                <div class="form-group full-width">
-
-                    <label for="scheduleType">
-                        Interview Type
-                    </label>
-
-                    <select id="scheduleType">
-
-                        <option>
-                            Video Interview
-                        </option>
-
-                        <option>
-                            In-Person Interview
-                        </option>
-
-                        <option>
-                            Phone Interview
-                        </option>
-
-                    </select>
-
-                </div>
-
-
-                <div class="form-group full-width">
-
-                    <label for="scheduleNotes">
-                        Notes
-                    </label>
-
-                    <textarea
-                        id="scheduleNotes"
-                        rows="4"
-                        placeholder="Add interview notes..."></textarea>
-
-                </div>
-
-            </div>
-
-
-            <div class="modal-footer">
-
-                <button
-                    type="button"
-                    class="modal-cancel-btn"
-                    data-close-modal>
-
-                    Cancel
-
-                </button>
-
-                <button
-                    type="submit"
-                    class="modal-primary-btn">
-
-                    Schedule Interview
-
-                </button>
-
-            </div>
-
-        </form>
-
-    </div>
-
-</div>
 
 
 

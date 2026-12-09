@@ -2,7 +2,7 @@
 
 include "../../Config/db.php";
 include "../../Session/Session.php";
-require_once "../../Backend/CompanyBackend.php";
+require_once "../../Backend/Company/CompanyBackend.php";
 
 require_role('company');
 
@@ -46,9 +46,9 @@ if ($internshipId <= 0) {
    GET INTERNSHIP
 ========================= */
 
-$internship = $companyManager->getInternshipById(
+$internship = $companyManager->getCompanyInternshipById(
     $internshipId,
-    $companyName
+    $companyEmail
 );
 
 if (!$internship) {
@@ -61,7 +61,8 @@ if (!$internship) {
 ========================= */
 
 $companyInternships = $companyManager->getCompanyInternships(
-    $companyName
+    $companyName,
+    $companyEmail
 );
 
 $companyApplicationCount = 0;

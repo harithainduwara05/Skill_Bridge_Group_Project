@@ -1,6 +1,5 @@
 document.addEventListener("DOMContentLoaded", function () {
     const rows = Array.from(document.querySelectorAll(".interview-row"));
-    const scheduleModal = document.getElementById("scheduleInterviewModal");
     const viewModal = document.getElementById("viewInterviewModal");
     const decisionModal = document.getElementById("interviewDecisionModal");
     const decisionForm = document.getElementById("interviewDecisionForm");
@@ -354,11 +353,12 @@ document.addEventListener("DOMContentLoaded", function () {
             const internship = (row.dataset.internship || "").toLowerCase();
             const team = (row.dataset.team || "").toLowerCase();
             const status = (row.dataset.status || "").toLowerCase();
+            const type = (row.dataset.type || "").toLowerCase();
             const rowText = row.innerText.toLowerCase();
 
             const textMatch = !query || student.includes(query) || course.includes(query) || internship.includes(query) || team.includes(query);
             const statusMatch = selectedStatus === "all" || status === selectedStatus.toLowerCase();
-            const typeMatch = selectedType === "all" || rowText.includes(selectedType);
+            const typeMatch = selectedType === "all" || type.includes(selectedType);
             const roleMatch = selectedRole === "all" || (row.dataset.internship || "") === selectedRole;
 
             if (textMatch && statusMatch && typeMatch && roleMatch) {
@@ -480,14 +480,30 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    function interviewTimeRangeError(value) {
+        const match = value.match(/^(0?[1-9]|1[0-2]):([0-5][0-9])\s?(AM|PM)(?:\s*-\s*(0?[1-9]|1[0-2]):([0-5][0-9])\s?(AM|PM))?$/i);
+        if (!match) return "Enter a time such as 10:30 AM - 11:30 AM.";
+        if (!match[4]) return "";
+
+        const toMinutes = (hour, minute, period) => {
+            hour = Number(hour) % 12;
+            if (period.toUpperCase() === "PM") hour += 12;
+            return hour * 60 + Number(minute);
+        };
+        const startMinutes = toMinutes(match[1], match[2], match[3]);
+        const endMinutes = toMinutes(match[4], match[5], match[6]);
+        return endMinutes > startMinutes ? "" : "The interview end time must be after its start time.";
+    }
+
     if (editForm) {
         editForm.addEventListener("submit", function (event) {
             const timeField = document.getElementById("editTime");
             const timeValue = timeField ? timeField.value.trim() : "";
-            if (!/^(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM)(?:\s*-\s*(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM))?$/i.test(timeValue)) {
+            const timeError = interviewTimeRangeError(timeValue);
+            if (timeError) {
                 event.preventDefault();
                 if (timeField) {
-                    timeField.setCustomValidity("Enter a time such as 10:30 AM - 11:30 AM.");
+                    timeField.setCustomValidity(timeError);
                     timeField.reportValidity();
                     timeField.addEventListener("input", () => timeField.setCustomValidity(""), { once: true });
                 }
@@ -554,15 +570,6 @@ document.addEventListener("DOMContentLoaded", function () {
             activeDecisionRow = null;
         }
     });
-
-    const scheduleForm = document.getElementById("scheduleInterviewForm");
-    if (scheduleForm) {
-        scheduleForm.addEventListener("submit", function (event) {
-            event.preventDefault();
-            closeModal(scheduleModal);
-            scheduleForm.reset();
-        });
-    }
 
     const filterButton = document.getElementById("filterInterviewsBtn");
     if (filterButton) {

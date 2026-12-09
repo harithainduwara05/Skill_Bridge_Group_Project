@@ -10,6 +10,22 @@ class CompanyManager
         $this->conn = $conn;
     }
 
+    public static function isValidInterviewTimeRange($value)
+    {
+        $pattern = '/^(0?[1-9]|1[0-2]):([0-5][0-9])\s?(AM|PM)(?:\s*-\s*(0?[1-9]|1[0-2]):([0-5][0-9])\s?(AM|PM))?$/i';
+        if (!preg_match($pattern, trim((string) $value), $matches)) return false;
+        if (!isset($matches[4]) || $matches[4] === '') return true;
+
+        $toMinutes = function ($hour, $minute, $period) {
+            $hour = ((int) $hour) % 12;
+            if (strtoupper($period) === 'PM') $hour += 12;
+            return $hour * 60 + (int) $minute;
+        };
+        $startMinutes = $toMinutes($matches[1], $matches[2], $matches[3]);
+        $endMinutes = $toMinutes($matches[4], $matches[5], $matches[6]);
+        return $endMinutes > $startMinutes;
+    }
+
     private function columnExists($tableName, $columnName)
     {
         $stmt = $this->conn->prepare(
@@ -450,14 +466,26 @@ class CompanyManager
         $ownerWhere = $normalized ? 'TRIM(i.company_email) = TRIM(?)' : 'TRIM(c.Email) = TRIM(?)';
         $ownerValue = $normalized ? trim((string) $companyEmail) : trim((string) $companyName);
         $statusExpr = $hasInternshipStatus ? "LOWER(TRIM(COALESCE(i.status, '')))" : "''";
+        $moderation = $this->internshipModerationQueryParts();
+        $moderationStatusExpr = "LOWER(TRIM({$moderation['moderation_status']}))";
         if ($deadlineColumn === '') {
             $deadlineActive = '0 = 1';
+            $deadlineNotExpired = '1 = 1';
         } elseif ($deadlineColumn === 'deadline_date') {
             $deadlineActive = 'i.deadline_date IS NOT NULL AND i.deadline_date >= ?';
+            $deadlineNotExpired = '(i.deadline_date IS NULL OR i.deadline_date >= ?)';
         } else {
-            $deadlineActive = "STR_TO_DATE(i.deadline, '%b %e, %Y') IS NOT NULL AND STR_TO_DATE(i.deadline, '%b %e, %Y') >= ?";
+            $parsedDeadline = "STR_TO_DATE(i.deadline, '%b %e, %Y')";
+            $deadlineActive = "{$parsedDeadline} IS NOT NULL AND {$parsedDeadline} >= ?";
+            $deadlineNotExpired = "({$parsedDeadline} IS NULL OR {$parsedDeadline} >= ?)";
         }
-        $effectiveActive = "CASE WHEN {$statusExpr} IN ('active', 'closed', 'suspended', 'terminated') THEN ({$statusExpr} = 'active' AND {$deadlineActive}) ELSE ({$deadlineActive}) END";
+        $effectiveActive = "CASE
+            WHEN {$moderationStatusExpr} IN ('suspended', 'terminated') THEN 0
+            WHEN {$moderationStatusExpr} = 'active' AND {$statusExpr} IN ('suspended', 'terminated') THEN ({$deadlineNotExpired})
+            WHEN {$statusExpr} = 'active' THEN ({$deadlineNotExpired})
+            WHEN {$statusExpr} IN ('closed', 'suspended', 'terminated') THEN 0
+            ELSE ({$deadlineActive})
+        END";
         $interviewId = $hasInterviewTable ? 'iv.interview_id' : 'NULL';
         $hireExpr = $hasHireDate ? "(iv.hire_start_date IS NOT NULL AND CAST(iv.hire_start_date AS CHAR) NOT IN ('', '0000-00-00'))" : '0 = 1';
         $appStatus = "LOWER(TRIM(COALESCE(ia.status, '')))";
@@ -472,7 +500,7 @@ class CompanyManager
                        COUNT(DISTINCT ia.application_id) AS total_applications,
                        COUNT(DISTINCT CASE WHEN {$interviewingCondition} THEN ia.application_id END) AS interviewing_candidates,
                        COUNT(DISTINCT CASE WHEN {$hiredCondition} THEN ia.application_id END) AS hired_candidates
-                FROM internships i {$ownerJoin}
+                FROM internships i {$ownerJoin} {$moderation['join']}
                 LEFT JOIN internship_applications ia ON ia.internship_id = i.id
                 {$interviewJoin}
                 WHERE {$ownerWhere}";
@@ -481,7 +509,7 @@ class CompanyManager
         $today = (new DateTimeImmutable('today', new DateTimeZone('Asia/Colombo')))->format('Y-m-d');
         $ownerValue = $normalized ? trim((string) $companyEmail) : trim((string) $companyName);
         if ($deadlineColumn === '') $stmt->bind_param('s', $ownerValue);
-        else $stmt->bind_param('sss', $today, $today, $ownerValue);
+        else $stmt->bind_param('ssss', $today, $today, $today, $ownerValue);
         if (!$stmt->execute()) throw new RuntimeException('Could not load company dashboard counts.');
         $row = $stmt->get_result()->fetch_assoc() ?: [];
         $stmt->close();
@@ -822,15 +850,17 @@ class CompanyManager
         $statusSelect = $this->columnExists('internships', 'status') ? 'i.status' : "''";
         $deadlineColumn = $this->columnExists('internships', 'deadline_date') ? 'deadline_date' : ($this->columnExists('internships', 'deadline') ? 'deadline' : '');
         $deadlineSelect = $deadlineColumn === '' ? 'NULL' : 'i.' . $deadlineColumn;
+        $moderation = $this->internshipModerationQueryParts();
         $ownerJoin = $normalized ? '' : ' INNER JOIN company c ON TRIM(c.Name) = TRIM(i.company) ';
         $ownerWhere = $normalized ? 'TRIM(i.company_email) = TRIM(?)' : 'TRIM(c.Email) = TRIM(?)';
         $ownerValue = $normalized ? trim((string) $companyEmail) : trim((string) $companyName);
         $sql = "SELECT i.id, i.title, i.description, {$deadlineSelect} AS deadline_date, {$statusSelect} AS stored_status,
+                       {$moderation['moderation_status']} AS moderation_status,
                        COUNT(DISTINCT ia.application_id) AS applicant_count
-                FROM internships i {$ownerJoin}
+                FROM internships i {$ownerJoin} {$moderation['join']}
                 LEFT JOIN internship_applications ia ON ia.internship_id = i.id
                 WHERE {$ownerWhere}
-                GROUP BY i.id, i.title, i.description, {$deadlineSelect}, {$statusSelect}
+                GROUP BY i.id, i.title, i.description, {$deadlineSelect}, {$statusSelect}{$moderation['group']}
                 ORDER BY i.id DESC LIMIT ?";
         $stmt = $this->conn->prepare($sql);
         if (!$stmt) throw new RuntimeException('Could not prepare recent company internships query.');
@@ -989,8 +1019,7 @@ class CompanyManager
         if (!$interviewDate || ($dateErrors && ($dateErrors['warning_count'] || $dateErrors['error_count'])) || $interviewDate->format('Y-m-d') !== $details['interview_date']) return false;
         $today = new DateTimeImmutable('today', new DateTimeZone('Asia/Colombo'));
         if ($details['interview_date'] < $today->format('Y-m-d') || $details['interview_date'] > $today->modify('+1 year')->format('Y-m-d')) return false;
-        $timePattern = '/^(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM)(?:\s*-\s*(?:0?[1-9]|1[0-2]):[0-5][0-9]\s?(?:AM|PM))?$/i';
-        if (!preg_match($timePattern, $details['interview_time'])) return false;
+        if (!self::isValidInterviewTimeRange($details['interview_time'])) return false;
         if ($details['interview_type'] === 'Video Interview (Google Meet / Zoom)') {
             if (!preg_match('/^(https?:\/\/)?[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}(\/\S*)?$/', $details['interview_link'])) return false;
         } elseif (!preg_match('/\p{L}/u', $details['interview_link'])) {
@@ -1326,7 +1355,8 @@ class CompanyManager
             'join' => $join,
             'group' => count($moderationGroup) ? ', ' . implode(', ', $moderationGroup) : '',
             'select' => $companyStatus . ' AS status, ' . $companyStatus . ' AS company_status, ' . $moderationStatus . ' AS moderation_status, ' .
-                $reason . ' AS admin_reason, ' . $reactivation . ' AS reactivation_status, ' . $suspendedAt . ' AS suspended_at'
+                $reason . ' AS admin_reason, ' . $reactivation . ' AS reactivation_status, ' . $suspendedAt . ' AS suspended_at',
+            'moderation_status' => $moderationStatus
         ];
     }
 
@@ -1740,8 +1770,13 @@ class CompanyManager
         $this->conn->begin_transaction();
 
         try {
+            $updateOwnerEmail = trim((string) ($ownerEmail ?: $this->resolveCompanyEmailByName($companyName)));
+            $existingInternship = $this->getCompanyInternshipById($id, $updateOwnerEmail);
+            $existingStatus = strtolower(trim((string) (($existingInternship['moderation_status'] ?? '') ?: ($existingInternship['status'] ?? ''))));
+            $reactivationPending = strtolower(trim((string) ($existingInternship['reactivation_status'] ?? ''))) === 'requested';
+
             if ($this->internshipUsesNormalizedSchema()) {
-                $companyEmail = trim((string) ($ownerEmail ?: $this->resolveCompanyEmailByName($companyName)));
+                $companyEmail = $updateOwnerEmail;
                 if ($companyEmail === '') {
                     throw new Exception('Company not found.');
                 }
@@ -1866,12 +1901,70 @@ class CompanyManager
                 }
             }
 
+            if ($existingStatus === 'suspended' && !$reactivationPending
+                && !$this->markInternshipCorrectionsSaved($id, $companyName, $updateOwnerEmail)) {
+                throw new Exception('Unable to save the internship correction state.');
+            }
+
             $this->conn->commit();
             return true;
         } catch (Exception $exception) {
             $this->conn->rollback();
             return false;
         }
+    }
+
+    private function markInternshipCorrectionsSaved($id, $companyName, $companyEmail)
+    {
+        $hasLogTable = $this->tableExists('internship_moderation_logs');
+        $hasLogRequest = $hasLogTable && $this->columnExists('internship_moderation_logs', 'reactivation_status');
+        $hasCompanyRequest = $this->columnExists('internships', 'reactivation_status');
+        if (!$hasLogRequest && !$hasCompanyRequest) return false;
+
+        $isNormalized = $this->internshipUsesNormalizedSchema();
+        $requestOwner = $isNormalized ? $companyEmail : $companyName;
+
+        if ($hasLogRequest) {
+            if (!$this->columnExists('internship_moderation_logs', 'status')
+                || !$this->columnExists('internship_moderation_logs', 'id')
+                || !$this->columnExists('internship_moderation_logs', 'internship_id')) {
+                return false;
+            }
+
+            $ownerCheck = $isNormalized
+                ? 'EXISTS (SELECT 1 FROM internships i WHERE i.id = ? AND TRIM(i.company_email) = TRIM(?))'
+                : 'EXISTS (SELECT 1 FROM internships i WHERE i.id = ? AND TRIM(i.company) = TRIM(?))';
+            $stmt = $this->conn->prepare("UPDATE internship_moderation_logs
+                                          SET reactivation_status = 'Corrections Saved'
+                                          WHERE id = (
+                                              SELECT latest_id FROM (
+                                                  SELECT MAX(id) AS latest_id
+                                                  FROM internship_moderation_logs
+                                                  WHERE internship_id = ? AND LOWER(status) = 'suspended'
+                                              ) latest_suspension
+                                          )
+                                            AND LOWER(status) = 'suspended'
+                                            AND LOWER(TRIM(COALESCE(reactivation_status, ''))) <> 'requested'
+                                            AND {$ownerCheck}");
+            if (!$stmt) return false;
+            $stmt->bind_param('iis', $id, $id, $requestOwner);
+            if (!$stmt->execute()) return false;
+        }
+
+        if ($hasCompanyRequest) {
+            $ownerWhere = $isNormalized ? 'company_email = ?' : 'TRIM(company) = TRIM(?)';
+            $stmt = $this->conn->prepare("UPDATE internships
+                                          SET reactivation_status = 'Corrections Saved'
+                                          WHERE id = ?
+                                            AND {$ownerWhere}
+                                            AND LOWER(TRIM(COALESCE(reactivation_status, ''))) <> 'requested'");
+            if (!$stmt) return false;
+            $stmt->bind_param('is', $id, $requestOwner);
+            if (!$stmt->execute()) return false;
+        }
+
+        $saved = $this->getCompanyInternshipById($id, $companyEmail);
+        return strtolower(trim((string) ($saved['reactivation_status'] ?? ''))) === 'corrections saved';
     }
 
     public function deleteInternship(
@@ -1993,7 +2086,8 @@ class CompanyManager
             $read = $this->getCompanyInternshipById($id, $companyEmail);
             if (!$read) throw new Exception('Internship not found.');
             $status = strtolower(trim((string) (($read['moderation_status'] ?? '') ?: ($read['status'] ?? ''))));
-            if ($status !== 'suspended' || strtolower(trim((string) ($read['reactivation_status'] ?? ''))) === 'requested') {
+            $reactivationStatus = strtolower(trim((string) ($read['reactivation_status'] ?? '')));
+            if ($status !== 'suspended' || $reactivationStatus !== 'corrections saved') {
                 throw new Exception('Reactivation request is unavailable.');
             }
 
@@ -2002,7 +2096,7 @@ class CompanyManager
                 $ownerCheck = $this->internshipUsesNormalizedSchema()
                     ? 'EXISTS (SELECT 1 FROM internships i WHERE i.id = ? AND TRIM(i.company_email) = TRIM(?))'
                     : 'EXISTS (SELECT 1 FROM internships i INNER JOIN company c ON TRIM(c.Name) = TRIM(i.company) WHERE i.id = ? AND TRIM(c.Email) = TRIM(?))';
-                $stmt = $this->conn->prepare("UPDATE internship_moderation_logs SET reactivation_status = 'Requested' WHERE id = (SELECT latest_id FROM (SELECT MAX(id) AS latest_id FROM internship_moderation_logs WHERE internship_id = ?) latest_row) AND LOWER(status) = 'suspended' AND LOWER(TRIM(COALESCE(reactivation_status, ''))) <> 'requested' AND {$ownerCheck}");
+                $stmt = $this->conn->prepare("UPDATE internship_moderation_logs SET reactivation_status = 'Requested' WHERE id = (SELECT latest_id FROM (SELECT MAX(id) AS latest_id FROM internship_moderation_logs WHERE internship_id = ? AND LOWER(status) = 'suspended') latest_row) AND LOWER(status) = 'suspended' AND LOWER(TRIM(COALESCE(reactivation_status, ''))) = 'corrections saved' AND {$ownerCheck}");
                 if (!$stmt) throw new Exception('Unable to save reactivation request.');
                 $stmt->bind_param('iis', $id, $id, $companyEmail);
                 if (!$stmt->execute() || $stmt->affected_rows !== 1) throw new Exception('Reactivation request is unavailable.');
@@ -2010,12 +2104,12 @@ class CompanyManager
             if ($hasCompanyRequest) {
                 $isNormalized = $this->internshipUsesNormalizedSchema();
                 $ownerWhere = $isNormalized ? 'company_email = ?' : 'TRIM(company) = TRIM(?)';
-                $pendingGuard = $hasLogRequest ? '' : " AND LOWER(TRIM(COALESCE(reactivation_status, ''))) <> 'requested'";
-                $stmt = $this->conn->prepare("UPDATE internships SET reactivation_status = 'Requested' WHERE id = ? AND {$ownerWhere}{$pendingGuard}");
+                $companyStatusGuard = (!$hasLogRequest && $hasCompanyStatus) ? " AND LOWER(status) = 'suspended'" : '';
+                $stmt = $this->conn->prepare("UPDATE internships SET reactivation_status = 'Requested' WHERE id = ? AND {$ownerWhere} AND LOWER(TRIM(COALESCE(reactivation_status, ''))) = 'corrections saved'{$companyStatusGuard}");
                 if (!$stmt) throw new Exception('Unable to save reactivation request.');
                 $requestOwner = $isNormalized ? $companyEmail : $companyName;
                 $stmt->bind_param('is', $id, $requestOwner);
-                if (!$stmt->execute() || (!$hasLogRequest && $stmt->affected_rows !== 1)) throw new Exception('Unable to save reactivation request.');
+                if (!$stmt->execute() || $stmt->affected_rows !== 1) throw new Exception('Unable to save reactivation request.');
             }
             $this->conn->commit();
             return true;

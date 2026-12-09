@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../TestFramework.php';
-require_once __DIR__ . '/../../Backend/CompanyBackend.php';
+require_once __DIR__ . '/../../Backend/Company/CompanyBackend.php';
 
 class CompanyTestSuite
 {
