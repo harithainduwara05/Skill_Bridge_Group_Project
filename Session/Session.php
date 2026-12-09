@@ -2,7 +2,14 @@
 
 // App config
 $APP_NAME     = 'Skill Bridge';
-$BASE_URL     = '/Skill_Bridge_Group_Project';
+$docRoot      = str_replace('\\', '/', realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: '');
+$projectRoot  = str_replace('\\', '/', realpath(dirname(__DIR__)) ?: '');
+if ($docRoot !== '' && $projectRoot !== '' && str_starts_with($projectRoot, $docRoot)) {
+    $BASE_URL = rtrim(substr($projectRoot, strlen($docRoot)), '/');
+} else {
+    $BASE_URL = '/Skill_Bridge_Group_Project';
+}
+$GLOBALS['BASE_URL'] = $BASE_URL;
 $SESSION_NAME = 'skill_bridge_sess';
 
 // Session
