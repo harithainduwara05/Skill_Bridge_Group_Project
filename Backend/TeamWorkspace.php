@@ -129,7 +129,9 @@ const TW_SUMMARY_MAX = 2000;
 | Team status (org_teams.status) is worked out from the other tables, in this order:
 |   completed -> the organization accepted the final report
 |   ontrack   -> the final report was sent and is waiting for the organization
-|   behind    -> the team deadline has passed, or a task that is not Done is past its due date
+|   behind    -> the team deadline has passed, or a task that is not Done / in Review is past its due date
+|                (a task that was already overdue when the organization extended the team deadline
+|                 is not counted: the extension gives the team more time for it)
 |   ontrack   -> everything else
 | "t" is org_teams.
 */
@@ -137,7 +139,8 @@ const TW_STATUS_SQL = "CASE
         WHEN EXISTS (SELECT 1 FROM team_final_reports r WHERE r.team_id = t.id AND r.status = 'accepted')  THEN 'completed'
         WHEN EXISTS (SELECT 1 FROM team_final_reports r WHERE r.team_id = t.id AND r.status = 'submitted') THEN 'ontrack'
         WHEN t.deadline < CURDATE()
-     OR EXISTS (SELECT 1 FROM team_tasks k WHERE k.team_id = t.id AND k.status NOT IN ('Done', 'Review') AND k.due_date < CURDATE())
+     OR EXISTS (SELECT 1 FROM team_tasks k WHERE k.team_id = t.id AND k.status NOT IN ('Done', 'Review') AND k.due_date < CURDATE()
+                   AND NOT EXISTS (SELECT 1 FROM team_deadline_changes c WHERE c.team_id = t.id AND k.due_date < DATE(c.changed_at)))
                                                                                                           THEN 'behind'
         ELSE 'ontrack'
     END";
@@ -329,7 +332,10 @@ function twTaskDetail(mysqli $conn, int $teamId, int $taskId): array
         if (strpos($text, 'Sent for review: ') === 0) {
             $body = substr($text, strlen('Sent for review: '));
             $link = '';
-            if (preg_match('/\nLink: (\S+)$/', $body, $lm)) { $link = $lm[1]; $body = substr($body, 0, -strlen($lm[0])); }
+            if (preg_match('/\nLink: (\S+)$/', $body, $lm)) {
+                $link = $lm[1];
+                $body = substr($body, 0, -strlen($lm[0]));
+            }
             $submission = ['who' => $m['who'], 'note' => $body, 'link' => $link, 'when' => $when];
         }
     }
@@ -619,7 +625,10 @@ function twHandleRequest(mysqli $conn, ?array $user): void
                                  . ($note !== '' ? '. Note: ' . $note : '.')];
                 }
                 $n = $conn->prepare("INSERT INTO notifications (Email, title, message, type, status) VALUES (?, ?, ?, 'team', 'Unread')");
-                foreach ($notify as [$to, $nTitle, $nMsg]) { $n->bind_param("sss", $to, $nTitle, $nMsg); $n->execute(); }
+                foreach ($notify as [$to, $nTitle, $nMsg]) {
+                    $n->bind_param("sss", $to, $nTitle, $nMsg);
+                    $n->execute();
+                }
                 // every step is kept in the team chat (the task history the organization sees when it opens the task)
                 $step = [
                     'progress' => $who === 'organization' ? ($from === 'done' ? 'Reopened: ' : 'Needs changes: ') . $note
@@ -700,12 +709,21 @@ function twHandleRequest(mysqli $conn, ?array $user): void
                     if ($files['error'][$i] === UPLOAD_ERR_NO_FILE) continue;
                     $ext  = strtolower(pathinfo($original, PATHINFO_EXTENSION));
                     $size = (int)$files['size'][$i];
-                    if ($files['error'][$i] !== UPLOAD_ERR_OK || $size > TW_FILE_MAX) { $errors[] = '"' . $original . '" is larger than 10MB.'; continue; }
-                    if (!in_array($ext, TW_FILE_EXT, true))                            { $errors[] = '"' . $original . '" is not a supported file type.'; continue; }
+                    if ($files['error'][$i] !== UPLOAD_ERR_OK || $size > TW_FILE_MAX) {
+                        $errors[] = '"' . $original . '" is larger than 10MB.';
+                        continue;
+                    }
+                    if (!in_array($ext, TW_FILE_EXT, true))                            {
+                        $errors[] = '"' . $original . '" is not a supported file type.';
+                        continue;
+                    }
 
                     // safe file name on disk; the real name is kept in the database
                     $stored = 'team_' . $teamId . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-                    if (!move_uploaded_file($files['tmp_name'][$i], $dir . $stored)) { $errors[] = '"' . $original . '" could not be saved.'; continue; }
+                    if (!move_uploaded_file($files['tmp_name'][$i], $dir . $stored)) {
+                        $errors[] = '"' . $original . '" could not be saved.';
+                        continue;
+                    }
 
                     $path = 'Assets/Uploads/team_files/' . $stored;
                     $mime = mime_content_type($dir . $stored) ?: 'application/octet-stream';
