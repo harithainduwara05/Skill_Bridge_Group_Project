@@ -94,27 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $isDraft = ($action === 'draft');
     $status  = $isDraft ? 'draft' : 'reviewing';
 
-    // ---- Validation (rules are in project_validation.php) ----
-    $errors = validateProjectForm([
-        'title' => $title, 'category' => $category, 'keywords' => $keywords,
-        'description' => $description, 'learning_objectives' => $learning_objectives,
-        'expected_outcomes' => $expected_outcomes, 'difficulty' => $difficulty,
-        'duration_weeks' => $duration_weeks, 'students_required' => $students_raw,
-        'preferred_year' => $preferred_year, 'deadline' => $deadline, 'visibility' => $visibility,
-    ], $isDraft, [
-        'categories'   => array_values($categories),
-        'taken_titles' => orgTakenTitles($conn, $user['email']),
-    ]);
-
-    // clean skills list: ['React', 'Python'] (no empty / duplicate skills)
-    $skills            = cleanSkills($keywords);
-    $keywords          = implode(', ', $skills);
-    $students_required = $students_raw !== '' ? (int)$students_raw : 2;   // draft without a number -> 2 (smallest team)
-    $durationWeeks     = $duration_weeks !== '' ? (int)$duration_weeks : null;
-    $categoryId        = $category !== '' ? orgCategoryId($conn, $category) : null;
-    $deadlineDb        = $deadline !== '' ? $deadline : null;             // DATE column
-
-    // the typed values go back into the form if the project is not saved
+    // the typed values (also put back into the form if the project is not saved)
     $old = [
         'title' => $title, 'category' => $category, 'keywords' => $keywords,
         'description' => $description, 'learning_objectives' => $learning_objectives,
@@ -122,6 +102,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'duration_weeks' => $duration_weeks, 'students_required' => $students_raw,
         'preferred_year' => $preferred_year, 'deadline' => $deadline, 'visibility' => $visibility,
     ];
+
+    // ---- Validation (rules are in project_validation.php) ----
+    $errors = validateProjectForm($old, $isDraft, [
+        'categories'   => array_values($categories),
+        'taken_titles' => orgTakenTitles($conn, $user['email']),
+    ]);
+
+    // clean skills list: ['React', 'Python'] (no empty / duplicate skills)
+    $skills            = cleanSkills($keywords);
+    $keywords          = implode(', ', $skills);
+    $old['keywords']   = $keywords;
+    $students_required = $students_raw !== '' ? (int)$students_raw : 2;   // draft without a number -> 2 (smallest team)
+    $durationWeeks     = $duration_weeks !== '' ? (int)$duration_weeks : null;
+    $categoryId        = $category !== '' ? orgCategoryId($conn, $category) : null;
+    $deadlineDb        = $deadline !== '' ? $deadline : null;             // DATE column
 
     if (!empty($errors)) {
         $msg = $isDraft ? 'Please fix the highlighted fields to save the draft.'

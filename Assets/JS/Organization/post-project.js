@@ -1,5 +1,19 @@
+/*
+| Organization - Post Project / Edit Project page script
+| Used by: Functions/Organization/post.php and edit_project.php
+| Parts: 1) Required Skills chips  2) Difficulty buttons  3) Supporting documents  4) Preview popup
+| (the form checks are in project-validation.js)
+*/
 document.addEventListener('DOMContentLoaded', function () {
-    /* ---------- Keyword / skill chips ---------- */
+
+    // text -> safe HTML (so a typed "<b>" is shown as text, not run as HTML)
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || '';
+        return div.innerHTML;
+    }
+
+    /* ---------- 1) Required Skills: each skill is a "chip"; all skills are kept in a hidden field ---------- */
     const chipBox = document.getElementById('chipBox');
     const chipInput = document.getElementById('chipInput');
     const keywordsHidden = document.getElementById('keywordsHidden');
@@ -7,6 +21,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let keywords = keywordsHidden && keywordsHidden.value
         ? keywordsHidden.value.split(',').map(s => s.trim()).filter(Boolean) : [];
 
+    // draw the chips again and save the list in the hidden field ("React,Python")
     function renderChips() {
         chipBox.querySelectorAll('.chip').forEach(el => el.remove());
         keywords.forEach((word, idx) => {
@@ -18,56 +33,46 @@ document.addEventListener('DOMContentLoaded', function () {
         keywordsHidden.value = keywords.join(',');
     }
 
-    function escapeHtml(str) {
-        const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
+    // add the typed skill (the same skill twice, in any case, is added only once)
+    function addSkill(val) {
+        if (val && !keywords.some(k => k.toLowerCase() === val.toLowerCase())) {
+            keywords.push(val);
+            renderChips();
+        }
+        chipInput.value = '';
     }
 
     if (chipInput) {
+        // Enter or comma = add the skill; Backspace in an empty box = remove the last skill
         chipInput.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' || e.key === ',') {
                 e.preventDefault();
-                const val = chipInput.value.trim();
-                // same skill twice (any case) is added once
-                if (val && !keywords.some(k => k.toLowerCase() === val.toLowerCase())) {
-                    keywords.push(val);
-                    renderChips();
-                }
-                chipInput.value = '';
+                addSkill(chipInput.value.trim());
             } else if (e.key === 'Backspace' && chipInput.value === '' && keywords.length) {
                 keywords.pop();
                 renderChips();
             }
         });
 
-        chipBox.addEventListener('click', function () {
-            chipInput.focus();
-        });
-
         // A skill typed but not "entered" yet is added when the form is sent,
         // so it is not lost (runs before the check in project-validation.js)
         chipInput.form.addEventListener('submit', function () {
-            const val = chipInput.value.trim().replace(/,+$/, '');
-            if (val && !keywords.some(k => k.toLowerCase() === val.toLowerCase())) {
-                keywords.push(val);
-                renderChips();
-            }
-            chipInput.value = '';
+            addSkill(chipInput.value.trim().replace(/,+$/, ''));
         });
 
         renderChips();
 
+        // click on the box = type a skill; click on a chip's x = remove that skill
         chipBox.addEventListener('click', function (e) {
+            chipInput.focus();
             if (e.target.classList.contains('chip-remove')) {
-                const idx = parseInt(e.target.dataset.idx, 10);
-                keywords.splice(idx, 1);
+                keywords.splice(parseInt(e.target.dataset.idx, 10), 1);
                 renderChips();
             }
         });
     }
 
-    /* ---------- Difficulty toggle ---------- */
+    /* ---------- 2) Difficulty: Beginner / Intermediate / Advanced buttons (value kept in a hidden field) ---------- */
     const difficultyGroup = document.getElementById('difficultyGroup');
     const difficultyHidden = document.getElementById('difficultyHidden');
 
@@ -81,7 +86,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    /* ---------- Supporting documents dropzone ---------- */
+    /* ---------- 3) Supporting documents: drag & drop or click, list of chosen files ---------- */
     const dropzone = document.getElementById('dropzone');
     const fileInput = document.getElementById('fileInput');
     const fileList = document.getElementById('fileList');
@@ -138,12 +143,6 @@ document.addEventListener('DOMContentLoaded', function () {
             if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) return { cls: 'image', icon: 'image', label: 'Image' };
             if (ext === 'zip') return { cls: 'zip', icon: 'folder_zip', label: 'ZIP' };
             return { cls: 'text', icon: 'article', label: ext.toUpperCase() || 'File' };
-        }
-
-        function escapeHtml(str) {
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
         }
 
         function showErrors(messages) {
@@ -249,15 +248,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    /* ---------- Preview ---------- */
+    /* ---------- 4) Preview: shows the project as students will see it, in a popup ---------- */
     const previewBtn = document.getElementById('previewBtn');
     const form = document.getElementById('postProjectForm') || document.getElementById('editProjectForm');
-
-    function escapeForPreview(str) {
-        const div = document.createElement('div');
-        div.textContent = str || '';
-        return div.innerHTML;
-    }
 
     function buildPreviewHtml() {
         const get = name => {
@@ -287,29 +280,29 @@ document.addEventListener('DOMContentLoaded', function () {
         const visibility = getChecked('visibility') || 'Public';
 
         const skillsHtml = skills.length
-            ? skills.map(s => `<span class="chip" style="margin:0 6px 6px 0;">${escapeForPreview(s)}</span>`).join('')
+            ? skills.map(s => `<span class="chip" style="margin:0 6px 6px 0;">${escapeHtml(s)}</span>`).join('')
             : '<span style="color:#9ca3af;">No skills added</span>';
 
         return `
-            <h2 style="margin:0 0 4px;">${escapeForPreview(title)}</h2>
+            <h2 style="margin:0 0 4px;">${escapeHtml(title)}</h2>
             <div style="color:#6b7280; font-size:14px; margin-bottom:18px;">
-                ${escapeForPreview(category)} &middot; ${escapeForPreview(difficulty)} &middot; ${escapeForPreview(visibility)}
+                ${escapeHtml(category)} &middot; ${escapeHtml(difficulty)} &middot; ${escapeHtml(visibility)}
             </div>
 
             <div style="margin-bottom:14px;">${skillsHtml}</div>
 
             <h4 style="margin:16px 0 6px;">Description</h4>
-            <p style="white-space:pre-wrap; margin:0;">${escapeForPreview(description)}</p>
+            <p style="white-space:pre-wrap; margin:0;">${escapeHtml(description)}</p>
 
-            ${learningObjectives ? `<h4 style="margin:16px 0 6px;">Learning Objectives</h4><p style="white-space:pre-wrap; margin:0;">${escapeForPreview(learningObjectives)}</p>` : ''}
+            ${learningObjectives ? `<h4 style="margin:16px 0 6px;">Learning Objectives</h4><p style="white-space:pre-wrap; margin:0;">${escapeHtml(learningObjectives)}</p>` : ''}
 
-            ${expectedOutcomes ? `<h4 style="margin:16px 0 6px;">Expected Outcomes</h4><p style="white-space:pre-wrap; margin:0;">${escapeForPreview(expectedOutcomes)}</p>` : ''}
+            ${expectedOutcomes ? `<h4 style="margin:16px 0 6px;">Expected Outcomes</h4><p style="white-space:pre-wrap; margin:0;">${escapeHtml(expectedOutcomes)}</p>` : ''}
 
             <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:18px; font-size:14px;">
-                <div><strong>Duration</strong><br>${durationWeeks ? escapeForPreview(durationWeeks) + ' Weeks' : '—'}</div>
-                <div><strong>Students Required</strong><br>${studentsRequired ? escapeForPreview(studentsRequired) : '—'}</div>
-                <div><strong>Preferred Year</strong><br>${escapeForPreview(preferredYear)}</div>
-                <div><strong>Deadline</strong><br>${deadline ? escapeForPreview(deadline) : '—'}</div>
+                <div><strong>Duration</strong><br>${durationWeeks ? escapeHtml(durationWeeks) + ' Weeks' : '—'}</div>
+                <div><strong>Students Required</strong><br>${studentsRequired ? escapeHtml(studentsRequired) : '—'}</div>
+                <div><strong>Preferred Year</strong><br>${escapeHtml(preferredYear)}</div>
+                <div><strong>Deadline</strong><br>${deadline ? escapeHtml(deadline) : '—'}</div>
             </div>
         `;
     }
