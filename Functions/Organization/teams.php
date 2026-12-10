@@ -16,6 +16,7 @@ include "../../Includes/actor_layout/actor_header.php";
 
 
 <main class="content">
+    <!-- ===== Team list (stat cards, filter, team cards) ===== -->
     <div class="tm-wrap" id="tmListView">
 
         <!-- Summary cards -->
@@ -456,6 +457,7 @@ include "../../Includes/actor_layout/actor_header.php";
         </div>
     </div>
 
+    <!-- Hidden form: sends "Extend Deadline" from the Delay Review popup -->
     <form method="post" action="teams.php" id="trExtendForm" hidden>
         <input type="hidden" name="action" value="extend_deadline">
         <input type="hidden" name="team_id">
@@ -497,6 +499,7 @@ include "../../Includes/actor_layout/actor_header.php";
         <option value="Security Analyst"><option value="Technical Writer">
     </datalist>
 
+    <!-- ===== Popup: Create New Team ===== -->
     <div class="tm-overlay" id="tmCreateModal">
         <form class="tm-modal tm-modal-wide" method="post" action="teams.php" id="tmCreateForm" novalidate>
             <input type="hidden" name="action" value="create_team">

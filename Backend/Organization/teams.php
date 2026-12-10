@@ -302,7 +302,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
     if (!$own) { header("Location: teams.php?team_error=1"); exit; }
 
     // a Completed team (final report accepted) can't be changed any more
-    if ($own['status'] === 'completed') { header("Location: teams.php?team_error=completed"); exit; }
+    if ($own['status'] === 'completed') {
+        header("Location: teams.php?team_error=completed");
+        exit;
+    }
 
     try {
         if ($_POST['action'] === 'review_report') {
@@ -390,7 +393,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
             $hq->bind_param("isss", $teamId, $oldDl, $dl, $reason);
             $hq->execute();
 
-            // the status follows the new deadline (On Track again unless a task is still overdue)
+            // the status follows the new deadline: On Track again (tasks that are overdue now are covered by the extension)
             twRefreshStatus($conn, $teamId);
 
             // tell every member of the team
@@ -588,7 +591,10 @@ foreach (tmFetch($conn,
         $time = 'Finished on ' . ($report && $report['reviewed'] ? date('M d', strtotime($report['reviewed'])) : '-');
     } elseif (!empty($row['deadline'])) {
         $days = (int)floor((strtotime($row['deadline']) - strtotime('today')) / 86400);
-        if ($days >= 0) { $time = $days . ' day' . ($days === 1 ? '' : 's') . ' left'; $tone = $days <= 14 ? 'warn' : 'ok'; }
+        if ($days >= 0) {
+            $time = $days . ' day' . ($days === 1 ? '' : 's') . ' left';
+            $tone = $days <= 14 ? 'warn' : 'ok';
+        }
         else            { $time = abs($days) . ' days delayed'; $tone = 'late'; }
     }
     $statusText = ['ontrack' => 'On Track', 'behind' => 'Behind Schedule', 'completed' => 'Completed'][$state] ?? 'On Track';

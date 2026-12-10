@@ -10,9 +10,23 @@ document.querySelectorAll('.tm-overlay').forEach(o => document.body.appendChild(
 
 /* Small helpers used by every part of this page */
 const COLORS = ['#1e3a5f', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#2563eb', '#475569'];
-const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };   // safe text for HTML
+
+// text -> safe HTML (a typed "<b>" is shown as text, not run as HTML)
+const esc = t => {
+    const d = document.createElement('div');
+    d.textContent = t == null ? '' : String(t);
+    return d.innerHTML;
+};
+
+// "Kasun Perera" -> "KP" (shown in the round avatar)
 const initials = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('');
-const colorFor = n => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+
+// the same name always gets the same avatar colour (a number made from the letters picks a colour)
+const colorFor = n => {
+    let h = 0;
+    for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return COLORS[h % COLORS.length];
+};
 
 /* =================================================================
    FILTER (status, project, search) – works on the cards in the page
@@ -31,6 +45,7 @@ const colorFor = n => { let h = 0; for (const c of String(n)) h = (h * 31 + c.ch
 
     let status = 'all';
 
+    // show only the cards that match the status + search, then sort them
     function apply() {
         const q = search.value.trim().toLowerCase();
         let shown = 0;
@@ -63,6 +78,7 @@ const colorFor = n => { let h = 0; for (const c of String(n)) h = (h * 31 + c.ch
         empty.hidden = shown !== 0;
     }
 
+    // reset the filter to show every team
     function clearAll() {
         status = 'all';
         seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.value === 'all'));
@@ -78,7 +94,10 @@ const colorFor = n => { let h = 0; for (const c of String(n)) h = (h * 31 + c.ch
         if (!panel.hidden) search.focus();
     });
     panel.addEventListener('click', e => e.stopPropagation());
-    document.addEventListener('click', () => { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); });
+    document.addEventListener('click', () => {
+        panel.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+    });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') panel.hidden = true; });
 
     seg.addEventListener('click', function (e) {
@@ -146,8 +165,16 @@ window.TMExtend = (function () {
         modal.classList.add('open');
     }
     if (modal) {
-        modal.querySelector('[data-extend-cancel]').addEventListener('click', () => { onOk = null; modal.classList.remove('open'); });
-        modal.querySelector('[data-extend-ok]').addEventListener('click', () => { modal.classList.remove('open'); const f = onOk; onOk = null; if (f) f(); });
+        modal.querySelector('[data-extend-cancel]').addEventListener('click', () => {
+            onOk = null;
+            modal.classList.remove('open');
+        });
+        modal.querySelector('[data-extend-ok]').addEventListener('click', () => {
+            modal.classList.remove('open');
+            const f = onOk;
+            onOk = null;
+            if (f) f();
+        });
         modal.addEventListener('click', e => { if (e.target === modal) { onOk = null; modal.classList.remove('open'); } });
     }
 
@@ -220,6 +247,7 @@ window.TMForm = (function () {
         return picked;
     }
 
+    // show the "Leader" tag only on the member chosen as team leader
     function markLeader(box, value) {
         box.querySelectorAll('.tm-mrow').forEach(r => { r.querySelector('.tm-lead-tag').hidden = !value || r.dataset.value !== value; });
     }
@@ -252,10 +280,19 @@ window.TMForm = (function () {
     const extendNote= form.querySelector('[data-extend-note]');
     const X = window.TMExtend;
     // a date after the day the project ends -> the project will be made longer
-    const extendInfo = () => { const pr = currentProject(); return pr ? X.info(pr.start, pr.weeks, pr.deadline, deadlineEl.value) : null; };
-    const showExtend = () => { if (extendEl) extendEl.value = '0'; X.note(extendNote, extendInfo()); };
+    const extendInfo = () => {
+        const pr = currentProject();
+        return pr ? X.info(pr.start, pr.weeks, pr.deadline, deadlineEl.value) : null;
+    };
+    const showExtend = () => {
+        if (extendEl) extendEl.value = '0';
+        X.note(extendNote, extendInfo());
+    };
 
-    const err = (key, msg) => { const el = form.querySelector('[data-err="' + key + '"]'); if (el) el.textContent = msg || ''; };
+    const err = (key, msg) => {
+        const el = form.querySelector('[data-err="' + key + '"]');
+        if (el) el.textContent = msg || '';
+    };
 
     function open() {
         modal.classList.add('open');
@@ -273,9 +310,15 @@ window.TMForm = (function () {
     const currentProject = () => PROJECTS.find(p => p.id === Number(projectEl.value)) || null;
     const pickedRows = () => Array.from(membersEl.querySelectorAll('.tm-mrow')).filter(r => r.querySelector('input[type="checkbox"]').checked);
 
+    // when the project or the members change: update the info chips, leader list and deadline
     function refresh() {
         const pr = currentProject();
-        if (!pr) { pickedEl.textContent = ''; leaderEl.innerHTML = '<option value="">Choose members first</option>'; leaderEl.disabled = true; return; }
+        if (!pr) {
+            pickedEl.textContent = '';
+            leaderEl.innerHTML = '<option value="">Choose members first</option>';
+            leaderEl.disabled = true;
+            return;
+        }
         const picked = F.syncMembers(membersEl, leaderEl, Math.max(1, pr.members), pickedEl);
         if (picked.length) { err('members', ''); membersEl.classList.remove('invalid'); }
     }
@@ -336,7 +379,12 @@ window.TMForm = (function () {
             setTimeout(() => role.focus(), 0);
         }
     });
-    membersEl.addEventListener('input', e => { if (e.target.matches('.tm-role-row input')) { e.target.classList.remove('invalid'); err('members', ''); } });
+    membersEl.addEventListener('input', e => {
+        if (e.target.matches('.tm-role-row input')) {
+            e.target.classList.remove('invalid');
+            err('members', '');
+        }
+    });
 
     leaderEl.addEventListener('change', () => {
         err('leader', ''); leaderEl.classList.remove('invalid');
@@ -346,35 +394,69 @@ window.TMForm = (function () {
         const role = row && row.querySelector('.tm-role-row input');
         if (role && !role.value.trim()) role.value = 'Team Leader';
     });
-    nameEl.addEventListener('input', () => { err('name', ''); nameEl.classList.remove('invalid'); });
-    deadlineEl.addEventListener('change', () => { err('deadline', ''); deadlineEl.classList.remove('invalid'); showExtend(); });
+    nameEl.addEventListener('input', () => {
+        err('name', '');
+        nameEl.classList.remove('invalid');
+    });
+    deadlineEl.addEventListener('change', () => {
+        err('deadline', '');
+        deadlineEl.classList.remove('invalid');
+        showExtend();
+    });
 
     form.addEventListener('submit', function (e) {
         let ok = true;
         const pr = currentProject();
         const picked = pickedRows();
 
-        if (nameEl.value.trim() === '') { err('name', 'Please enter a team name.'); nameEl.classList.add('invalid'); ok = false; }
-        else if (nameEl.value.trim().length < 3) { err('name', 'The team name must be at least 3 characters.'); nameEl.classList.add('invalid'); ok = false; }
-        if (!pr) { err('project', 'Please select a project.'); projectEl.classList.add('invalid'); ok = false; }
+        if (nameEl.value.trim() === '') {
+            err('name', 'Please enter a team name.');
+            nameEl.classList.add('invalid');
+            ok = false;
+        }
+        else if (nameEl.value.trim().length < 3) {
+            err('name', 'The team name must be at least 3 characters.');
+            nameEl.classList.add('invalid');
+            ok = false;
+        }
+        if (!pr) {
+            err('project', 'Please select a project.');
+            projectEl.classList.add('invalid');
+            ok = false;
+        }
 
         if (pr && picked.length === 0) {
             err('members', 'Please choose at least one student.'); membersEl.classList.add('invalid'); ok = false;
         } else {
             const noRole = picked.map(r => r.querySelector('.tm-role-row input')).filter(i => !i.value.trim());
             noRole.forEach(i => i.classList.add('invalid'));
-            if (noRole.length) { err('members', 'Please give every selected student a role.'); ok = false; }
+            if (noRole.length) {
+                err('members', 'Please give every selected student a role.');
+                ok = false;
+            }
         }
         if (picked.length && !leaderEl.value) {
             err('leader', 'Please choose a team leader.'); leaderEl.classList.add('invalid'); ok = false;
         }
 
         const dl = deadlineEl.value;
-        if (!dl) { err('deadline', 'Please pick a team deadline.'); deadlineEl.classList.add('invalid'); ok = false; }
-        else if (dl < TODAY) { err('deadline', 'The deadline can’t be in the past.'); deadlineEl.classList.add('invalid'); ok = false; }
+        if (!dl) {
+            err('deadline', 'Please pick a team deadline.');
+            deadlineEl.classList.add('invalid');
+            ok = false;
+        }
+        else if (dl < TODAY) {
+            err('deadline', 'The deadline can’t be in the past.');
+            deadlineEl.classList.add('invalid');
+            ok = false;
+        }
         else {
             const x = extendInfo();
-            if (x && x.tooLate) { err('deadline', 'A project can run up to ' + ORG_DATA.MAX_WEEKS + ' weeks, so the latest team deadline is ' + x.max + '.'); deadlineEl.classList.add('invalid'); ok = false; }
+            if (x && x.tooLate) {
+                err('deadline', 'A project can run up to ' + ORG_DATA.MAX_WEEKS + ' weeks, so the latest team deadline is ' + x.max + '.');
+                deadlineEl.classList.add('invalid');
+                ok = false;
+            }
             else if (ok && x && extendEl.value !== '1') {
                 // ask first: "Make the project longer?" -> then send the form
                 e.preventDefault();
@@ -407,6 +489,7 @@ window.TMForm = (function () {
         submitted:         ['Waiting for your review', 'wait'], accepted:          ['Accepted', 'ok'],
         changes_requested: ['Sent back for changes', 'changes']
     };
+    // the Final Report part of the View popup (not sent yet / waiting / accepted / sent back)
     function reportCard(t, d) {
         const r = d.report;
         if (!r) {
@@ -471,17 +554,34 @@ window.TMForm = (function () {
         askModal.onclick = e => { if (e.target === askModal) askModal.classList.remove('open'); };
         const box = document.getElementById('tvRepForm'), btns = document.getElementById('tvRepActions');
         const note = document.getElementById('tvRepNote'), errEl = document.getElementById('tvRepErr');
-        document.getElementById('tvRepChanges').addEventListener('click', () => { btns.hidden = true; box.hidden = false; note.focus(); });
-        document.getElementById('tvRepCancel').addEventListener('click', () => { box.hidden = true; btns.hidden = false; errEl.textContent = ''; note.classList.remove('invalid'); });
-        note.addEventListener('input', () => { errEl.textContent = ''; note.classList.remove('invalid'); });
+        document.getElementById('tvRepChanges').addEventListener('click', () => {
+            btns.hidden = true;
+            box.hidden = false;
+            note.focus();
+        });
+        document.getElementById('tvRepCancel').addEventListener('click', () => {
+            box.hidden = true;
+            btns.hidden = false;
+            errEl.textContent = '';
+            note.classList.remove('invalid');
+        });
+        note.addEventListener('input', () => {
+            errEl.textContent = '';
+            note.classList.remove('invalid');
+        });
         document.getElementById('tvRepSend').addEventListener('click', e => {
             const v = note.value.trim();
-            if (v.length < 10) { errEl.textContent = 'Please tell the team what to change (at least 10 characters).'; note.classList.add('invalid'); return; }
+            if (v.length < 10) {
+                errEl.textContent = 'Please tell the team what to change (at least 10 characters).';
+                note.classList.add('invalid');
+                return;
+            }
             e.currentTarget.disabled = true;
             send('changes', v);
         });
     }
 
+    // a member's work: Completed / In progress / Not started badge
     function workBadge(w) {
         const t = String(w || '').toLowerCase();
         const cls = t === 'completed' ? 'done' : (t === 'in progress' ? 'progress' : 'none');
@@ -655,6 +755,7 @@ window.TMForm = (function () {
     // -> the team cards (%, label, status) are made again by the server when going back
     let boardChanged = false;
 
+    // keep the tasks that came from the server (and note if the board changed)
     function setServerTasks(list) {
         const id = TEAMS[teamIndex].id;
         if (taskCache[id] !== undefined && JSON.stringify(taskCache[id]) !== JSON.stringify(list)) boardChanged = true;
@@ -689,7 +790,10 @@ window.TMForm = (function () {
             reportStatus = res.report ? res.report.status : '';
             if (res.messages.length) { addServerMessages(res.messages); renderChat(); }
             // shared files (team_files) – also the ones the students uploaded
-            if (JSON.stringify(res.files) !== JSON.stringify(files)) { files = res.files; renderFiles(); }
+            if (JSON.stringify(res.files) !== JSON.stringify(files)) {
+                files = res.files;
+                renderFiles();
+            }
             const before = JSON.stringify(tasks);
             setServerTasks(res.tasks);
             // don't redraw while a task menu is open or a card is being dragged
@@ -698,6 +802,7 @@ window.TMForm = (function () {
         });
     }
 
+    // ask the server for new tasks / messages every few seconds while the workspace is open
     function startPolling() {
         stopPolling();
         pollTimer = setInterval(() => { if (!document.hidden) refreshFromServer(); }, 4000);   // every 4 seconds
@@ -761,6 +866,7 @@ window.TMForm = (function () {
         startPolling();
     }
 
+    // Back: hide the workspace and show the team cards again
     function closeWorkspace() {
         stopPolling();
         if (boardChanged) {
@@ -816,6 +922,7 @@ window.TMForm = (function () {
     let reportStatus = '';         // '' (no report) | 'submitted' | 'accepted' | 'changes_requested'
     const reportBar = document.getElementById('twReportBar');
 
+    // the bar above the board: "Ask for the Final Report" when every task is Done
     function renderReportBar() {
         const allDone = tasks.length > 0 && tasks.every(t => t.col === 'done');
         const show = reportLoaded && allDone && TEAMS[teamIndex].state !== 'completed'
@@ -846,7 +953,11 @@ window.TMForm = (function () {
         if (!btn) return;
         btn.disabled = true;
         api('request_report', { team_id: TEAMS[teamIndex].id }).then(res => {
-            if (!res.ok) { btn.disabled = false; document.getElementById('twReportErr').textContent = res.message; return; }
+            if (!res.ok) {
+                btn.disabled = false;
+                document.getElementById('twReportErr').textContent = res.message;
+                return;
+            }
             reportRequested = true;
             boardChanged = true;            // the team card label changes too
             renderReportBar();
@@ -855,6 +966,7 @@ window.TMForm = (function () {
         });
     });
 
+    // draw the 4 columns (To Do, In Progress, Review, Done) with their task cards
     function renderBoard() {
         renderReportBar();
         const who = memberFilter.value;
@@ -902,6 +1014,7 @@ window.TMForm = (function () {
         return 'Students move their own tasks (Start / Send for Review). You can approve or send back tasks in Review.';
     }
 
+    // move a task to another column (the server checks the rules again and saves it)
     function moveTask(id, col, note) {
         const t = tasks.find(x => String(x.id) === String(id));
         if (!t || t.col === col) return;
@@ -927,13 +1040,18 @@ window.TMForm = (function () {
         card.classList.add('dragging');
         e.dataTransfer.setData('text/plain', card.dataset.id);
     });
-    board.addEventListener('dragend', e => { const c = e.target.closest('.tw-card'); if (c) c.classList.remove('dragging'); });
+    board.addEventListener('dragend', e => {
+        const c = e.target.closest('.tw-card');
+        if (c) c.classList.remove('dragging');
+    });
     board.addEventListener('dragover', e => {
         const col = e.target.closest('.tw-col'); if (!col) return;
         e.preventDefault();
         board.querySelectorAll('.tw-col').forEach(c => c.classList.toggle('drop', c === col));
     });
-    board.addEventListener('dragleave', e => { if (!board.contains(e.relatedTarget)) board.querySelectorAll('.tw-col').forEach(c => c.classList.remove('drop')); });
+    board.addEventListener('dragleave', e => {
+        if (!board.contains(e.relatedTarget)) board.querySelectorAll('.tw-col').forEach(c => c.classList.remove('drop'));
+    });
     board.addEventListener('drop', e => {
         const col = e.target.closest('.tw-col'); if (!col) return;
         e.preventDefault();
@@ -947,6 +1065,7 @@ window.TMForm = (function () {
     const linkify = url => /^https?:\/\//i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a>` : esc(url);
     let detailId = null;
 
+    // task popup: what the student did (note, link, files, history) + Approve / Send back
     function openTaskDetail(id) {
         const t = tasks.find(x => String(x.id) === String(id));
         if (!t) return;
@@ -1017,9 +1136,18 @@ window.TMForm = (function () {
         });
     });
     detailModal.addEventListener('click', e => {
-        if (e.target === detailModal || e.target.closest('[data-close-detail]')) { detailModal.classList.remove('open'); return; }
-        if (e.target.closest('[data-d-approve]')) { detailModal.classList.remove('open'); moveTask(detailId, 'done'); }
-        if (e.target.closest('[data-d-back]'))    { detailModal.classList.remove('open'); moveTask(detailId, 'progress'); }
+        if (e.target === detailModal || e.target.closest('[data-close-detail]')) {
+            detailModal.classList.remove('open');
+            return;
+        }
+        if (e.target.closest('[data-d-approve]')) {
+            detailModal.classList.remove('open');
+            moveTask(detailId, 'done');
+        }
+        if (e.target.closest('[data-d-back]'))    {
+            detailModal.classList.remove('open');
+            moveTask(detailId, 'progress');
+        }
     });
 
     // click a card (not its ⋯ menu) or "Open & Review" -> task details
@@ -1035,6 +1163,7 @@ window.TMForm = (function () {
     const backModal = document.getElementById('twBackModal');
     const backForm  = document.getElementById('twBackForm');
     let backTask = null;
+    // "Send back" popup: the organization writes what to fix (and can add a file)
     function openBack(t) {
         backTask = t;
         document.getElementById('twBackTitle').textContent = 'Task: ' + t.title;
@@ -1051,13 +1180,19 @@ window.TMForm = (function () {
         e.preventDefault();
         const note = document.getElementById('twBackNote').value.trim();
         const errEl = document.getElementById('twBackErr');
-        if (note.length < 5) { errEl.textContent = 'Please tell the student what to change (at least 5 characters).'; return; }
+        if (note.length < 5) {
+            errEl.textContent = 'Please tell the student what to change (at least 5 characters).';
+            return;
+        }
         if (!backTask) return;
         const picked = taskFilesOn ? Array.from(document.getElementById('twBackFile').files) : [];
         const big = picked.find(f => f.size > 10 * 1024 * 1024);
         if (big) { errEl.textContent = `"${big.name}" is larger than 10MB.`; return; }
 
-        const sendBack = () => { backModal.classList.remove('open'); moveTask(backTask.id, 'progress', note); };
+        const sendBack = () => {
+            backModal.classList.remove('open');
+            moveTask(backTask.id, 'progress', note);
+        };
         if (!picked.length) { sendBack(); return; }
 
         // upload the file(s) to this task first; send the task back only when they are saved
@@ -1103,7 +1238,11 @@ window.TMForm = (function () {
         menu.addEventListener('click', ev => {
             ev.stopPropagation();
             const mv = ev.target.closest('[data-move]');
-            if (mv) { menu.remove(); moveTask(id, mv.dataset.move, t.col === 'done' ? '' : undefined); return; }
+            if (mv) {
+                menu.remove();
+                moveTask(id, mv.dataset.move, t.col === 'done' ? '' : undefined);
+                return;
+            }
             const del = ev.target.closest('[data-del]');
             if (del) {
                 // first click asks, second click deletes (no browser popup)
@@ -1150,11 +1289,23 @@ window.TMForm = (function () {
         document.getElementById('twTErr').textContent = '';
         document.getElementById('twTDueErr').textContent = '';
         let ok = true;
-        if (!title) { document.getElementById('twTErr').textContent = 'Please enter a task title.'; ok = false; }
-        else if (title.length < 3) { document.getElementById('twTErr').textContent = 'The task title must be at least 3 characters.'; ok = false; }
+        if (!title) {
+            document.getElementById('twTErr').textContent = 'Please enter a task title.';
+            ok = false;
+        }
+        else if (title.length < 3) {
+            document.getElementById('twTErr').textContent = 'The task title must be at least 3 characters.';
+            ok = false;
+        }
         // due date is optional, but it can't be in the past or after the team deadline
-        if (due && due < today) { document.getElementById('twTDueErr').textContent = 'The due date can’t be in the past.'; ok = false; }
-        else if (due && teamDl && due > teamDl) { document.getElementById('twTDueErr').textContent = 'The due date can’t be after the team deadline.'; ok = false; }
+        if (due && due < today) {
+            document.getElementById('twTDueErr').textContent = 'The due date can’t be in the past.';
+            ok = false;
+        }
+        else if (due && teamDl && due > teamDl) {
+            document.getElementById('twTDueErr').textContent = 'The due date can’t be after the team deadline.';
+            ok = false;
+        }
         if (!ok) return;
 
         // save on the server (a new task always starts in To Do; the student gets a notification)
@@ -1164,13 +1315,21 @@ window.TMForm = (function () {
             team_id: TEAMS[teamIndex].id, title: title, description: document.getElementById('twTDesc').value.trim(),
             assignee: document.getElementById('twTWho').value, due: due
         }).then(res => {
-            if (!res.ok) { submitBtn.disabled = false; document.getElementById('twTErr').textContent = res.message; return; }
+            if (!res.ok) {
+                submitBtn.disabled = false;
+                document.getElementById('twTErr').textContent = res.message;
+                return;
+            }
             reportRequested = false;            // a new task cancels the final report request (same rule as the server)
             setServerTasks(res.tasks);
             renderBoard();
             // then the attachments, one by one, with the new task's id
             const picked = document.getElementById('twTFile').files;
-            if (!picked.length || !res.task_id) { submitBtn.disabled = false; taskModal.classList.remove('open'); return; }
+            if (!picked.length || !res.task_id) {
+                submitBtn.disabled = false;
+                taskModal.classList.remove('open');
+                return;
+            }
             document.getElementById('twTFileErr').textContent = 'Uploading the attachments…';
             uploadToTask(res.task_id, picked).then(errors => {
                 submitBtn.disabled = false;
@@ -1195,6 +1354,7 @@ window.TMForm = (function () {
     }
     const sizeText = b => b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1024 / 1024).toFixed(1) + ' MB';
 
+    // the Shared Assets list (files of the team)
     function renderFiles() {
         const box = document.getElementById('twFiles');
         document.getElementById('twFilesCount').textContent = files.length + ' file' + (files.length === 1 ? '' : 's');
@@ -1240,6 +1400,7 @@ window.TMForm = (function () {
         return chain.then(() => errors);
     }
 
+    // check the chosen files (type / 10MB) and upload them to the server
     function addFiles(list) {
         const errEl = document.getElementById('twUploadErr');
         const errors = [];
@@ -1277,9 +1438,18 @@ window.TMForm = (function () {
 
     const drop = document.getElementById('twDrop');
     const fileInput = document.getElementById('twFileInput');
-    fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
-    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+    fileInput.addEventListener('change', () => {
+        addFiles(fileInput.files);
+        fileInput.value = '';
+    });
+    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => {
+        e.preventDefault();
+        drop.classList.add('over');
+    }));
+    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => {
+        e.preventDefault();
+        drop.classList.remove('over');
+    }));
     drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
 
     document.getElementById('twFiles').addEventListener('click', e => {
@@ -1309,8 +1479,16 @@ window.TMForm = (function () {
         if (!delFileId) return;
         this.disabled = true;
         api('delete_file', { file_id: delFileId }).then(res => {
-            if (res.ok) { files = res.files; renderFiles(); closeFileDel(); if (window.tmToast) window.tmToast('File removed'); }
-            else { document.getElementById('twFileDelErr').textContent = res.message; this.disabled = false; }
+            if (res.ok) {
+                files = res.files;
+                renderFiles();
+                closeFileDel();
+                if (window.tmToast) window.tmToast('File removed');
+            }
+            else {
+                document.getElementById('twFileDelErr').textContent = res.message;
+                this.disabled = false;
+            }
         });
     });
 
@@ -1339,7 +1517,10 @@ window.TMForm = (function () {
         const text = input.value.trim();
         showChatError('');
         if (!text) return;
-        if (text.length > 500) { showChatError('A message can have up to 500 characters.'); return; }
+        if (text.length > 500) {
+            showChatError('A message can have up to 500 characters.');
+            return;
+        }
 
         // save on the server, then show it (with any new replies)
         const sendBtn = e.target.querySelector('button');
@@ -1369,6 +1550,7 @@ window.TMForm = (function () {
 
     window.tmToast = msg => toast(msg);
 
+    // small green message at the top of the page
     function toast(msg) {
         const el = document.createElement('div');
         el.className = 'flash-toast flash-success';
@@ -1376,7 +1558,11 @@ window.TMForm = (function () {
                        '<div class="flash-content"><div class="flash-title" style="font-weight:700;font-size:14px;"></div></div>';
         el.querySelector('.flash-title').textContent = msg;
         document.body.appendChild(el);
-        setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }, 2500);
+        setTimeout(() => {
+            el.style.transition = 'opacity .4s';
+            el.style.opacity = '0';
+            setTimeout(() => el.remove(), 400);
+        }, 2500);
     }
 
     // ---------- the ⋮ menu ----------
@@ -1431,10 +1617,15 @@ window.TMForm = (function () {
         return t && teDeadline.value !== editOldDeadline
             ? window.TMExtend.info(t.project_start_raw, t.project_weeks, t.project_deadline_raw, teDeadline.value) : null;
     };
-    teDeadline.addEventListener('change', () => { teExtend.value = '0'; teErr('teErrDeadline', ''); window.TMExtend.note(teNote, teInfo()); });
+    teDeadline.addEventListener('change', () => {
+        teExtend.value = '0';
+        teErr('teErrDeadline', '');
+        window.TMExtend.note(teNote, teInfo());
+    });
 
     const teErr = (id, msg) => { document.getElementById(id).textContent = msg || ''; };
 
+    // Edit Team popup filled with this team's name, members, roles and deadline
     function openEdit(i) {
         editing = i;
         const t = TEAMS[i];
@@ -1466,12 +1657,21 @@ window.TMForm = (function () {
         let ok = true;
 
         if (!name) { teErr('teErrName', 'Please enter a team name.'); ok = false; }
-        else if (name.length < 3) { teErr('teErrName', 'The team name must be at least 3 characters.'); ok = false; }
+        else if (name.length < 3) {
+            teErr('teErrName', 'The team name must be at least 3 characters.');
+            ok = false;
+        }
         if (!dl) { teErr('teErrDeadline', 'Please pick a team deadline.'); ok = false; }
-        else if (dl !== editOldDeadline && dl < TODAY) { teErr('teErrDeadline', 'The deadline can’t be in the past.'); ok = false; }
+        else if (dl !== editOldDeadline && dl < TODAY) {
+            teErr('teErrDeadline', 'The deadline can’t be in the past.');
+            ok = false;
+        }
         else {
             const x = teInfo();
-            if (x && x.tooLate) { teErr('teErrDeadline', 'A project can run up to ' + ORG_DATA.MAX_WEEKS + ' weeks, so the latest team deadline is ' + x.max + '.'); ok = false; }
+            if (x && x.tooLate) {
+                teErr('teErrDeadline', 'A project can run up to ' + ORG_DATA.MAX_WEEKS + ' weeks, so the latest team deadline is ' + x.max + '.');
+                ok = false;
+            }
             else if (ok && x && teExtend.value !== '1') {
                 e.preventDefault();
                 window.TMExtend.confirm(x, () => { teExtend.value = '1'; editForm.submit(); });
@@ -1493,7 +1693,10 @@ window.TMForm = (function () {
     const body  = document.getElementById('trBody');
     const av = n => `<span class="tm-av" style="background:${colorFor(n)};">${esc(initials(n))}</span>`;
     const today = new Date(new Date().toDateString());
-    const toDate = str => { const d = new Date(str); return isNaN(d) ? null : new Date(d.toDateString()); };
+    const toDate = str => {
+        const d = new Date(str);
+        return isNaN(d) ? null : new Date(d.toDateString());
+    };
     const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
     let current = -1;
@@ -1623,7 +1826,7 @@ window.TMForm = (function () {
                     <textarea id="trReason" maxlength="300" placeholder="e.g. The smart contract audit took longer than planned."></textarea>
                     <div class="tm-err" id="trErr"></div>
                     <div class="tr-pane-foot">
-                        <span class="tr-note">The team becomes On Track again by itself when no task is overdue.</span>
+                        <span class="tr-note">After the extension the team is On Track again. Tasks that are overdue now are covered by the new deadline.</span>
                         <button type="button" class="tm-btn solid" id="trExtend"><span class="material-symbols-outlined">event_available</span>Extend Deadline</button>
                     </div>
                 </div>
@@ -1651,17 +1854,29 @@ window.TMForm = (function () {
         const trInfo = date => window.TMExtend.info(t.project_start_raw, t.project_weeks, t.project_deadline_raw, date);
         const trDate = document.getElementById('trNewDate');
         const showTr = () => window.TMExtend.note(document.getElementById('trExtendNote'), trInfo(trDate.value));
-        trDate.addEventListener('change', () => { document.getElementById('trErr').textContent = ''; showTr(); });
+        trDate.addEventListener('change', () => {
+            document.getElementById('trErr').textContent = '';
+            showTr();
+        });
         showTr();
 
         document.getElementById('trExtend').addEventListener('click', () => {
             const date = trDate.value;
             const reason = document.getElementById('trReason').value.trim();
             const err = document.getElementById('trErr');
-            if (!date || date < ymd(minDate)) { err.textContent = 'Please pick a date after today.'; return; }
+            if (!date || date < ymd(minDate)) {
+                err.textContent = 'Please pick a date after today.';
+                return;
+            }
             const x = trInfo(date);
-            if (x && x.tooLate) { err.textContent = 'A project can run up to ' + ORG_DATA.MAX_WEEKS + ' weeks, so the latest deadline is ' + x.max + '.'; return; }
-            if (reason.length < 5) { err.textContent = 'Please write a short reason (at least 5 characters).'; return; }
+            if (x && x.tooLate) {
+                err.textContent = 'A project can run up to ' + ORG_DATA.MAX_WEEKS + ' weeks, so the latest deadline is ' + x.max + '.';
+                return;
+            }
+            if (reason.length < 5) {
+                err.textContent = 'Please write a short reason (at least 5 characters).';
+                return;
+            }
 
             // save on the server (normal form submit to teams.php)
             const f = document.getElementById('trExtendForm');
