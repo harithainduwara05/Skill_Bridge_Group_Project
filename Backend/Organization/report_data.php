@@ -80,6 +80,42 @@ function rpDate($v): string
     return ($v && strtotime((string)$v)) ? date('Y-m-d', strtotime((string)$v)) : '';
 }
 
+// A student's top skills (highest % first): "PHP, MySQL, React"
+function rpStudentSkills(mysqli $conn, string $email, int $limit): string
+{
+    $rows = rpQuery($conn, "SELECT skill_name FROM skills WHERE Email = ? ORDER BY percentage DESC LIMIT $limit", "s", [$email]);
+    return implode(', ', array_column($rows, 'skill_name'));
+}
+
+// One row of the Individual report (a student working on a project)
+function rpStudentRow(mysqli $conn, array $m, string $team, string $project, ?string $category, string $joined): array
+{
+    return [
+        'student'    => $m['Name'],
+        'email'      => strtolower($m['Email']),
+        'university' => str_ireplace(' of ', ' of ', (string)($m['University'] ?? '')),   // "University Of X" -> "University of X"
+        'team'       => $team,
+        'project'    => $project,
+        'category'   => $category ?: 'Uncategorized',
+        'role'       => $m['role'] ?: 'Team Member',
+        'progress'   => (int)$m['progress'],
+        'work'       => $m['work'] ?: 'Not started',
+        'joined'     => rpDate($joined),
+        'skills'     => rpStudentSkills($conn, $m['Email'], 4),
+    ];
+}
+
+// The project status shown in the report.
+// Admin's 'active' / old 'approved' / 'accepted' = Published.
+// The organization's Active ('inprogress') is shown as Published until the team is full.
+function rpProjectStatus(?string $status, int $students, int $needed): string
+{
+    $status = strtolower($status ?? '');
+    if (in_array($status, ['active', 'approved', 'accepted'], true)) return 'published';
+    if ($status === 'inprogress' && $students < max(1, $needed))     return 'published';
+    return $status ?: 'reviewing';
+}
+
 // ===================================================================
 // 1. DATASET
 // ===================================================================
@@ -103,12 +139,7 @@ function rpDataset(mysqli $conn, string $org): array
         $teams = rpQuery($conn, "SELECT COUNT(*) AS c FROM org_teams WHERE project_id = ?", "i", [$pid]);
         $d['projects'][] = [
             'title' => $p['title'], 'category' => $p['category'] ?: 'Uncategorized',
-            // Admin's 'Active' / old 'accepted' = Published (the organization's own Active is 'inprogress')
-            // Active only when the team is full, otherwise it is shown as Published
-            'status_key' => (in_array(strtolower($p['status'] ?? ''), ['active', 'approved', 'accepted'], true)
-                             || (strtolower($p['status'] ?? '') === 'inprogress'
-                                 && (int)$p['students'] < max(1, (int)$p['members'])))
-                            ? 'published' : (strtolower($p['status'] ?? '') ?: 'reviewing'),
+            'status_key' => rpProjectStatus($p['status'], (int)$p['students'], (int)$p['members']),
             'posted' => rpDate($p['posted_at']), 'deadline' => rpDate($p['deadline']),
             'needed' => (int)$p['members'], 'proposals' => count($apps),
             'accepted' => count(array_filter($apps, fn($a) => $a['status'] === 'accepted')),
@@ -132,18 +163,13 @@ function rpDataset(mysqli $conn, string $org): array
              LEFT JOIN student_projects sp ON LOWER(sp.Email) = LOWER(m.Email) AND sp.project_id = ?
              WHERE m.team_id = ?", "ii", [(int)$t['pid'], (int)$t['id']]);
 
-        $leader = $t['leader_email']; $sum = 0;
+        $leader = $t['leader_email'];
+        $sum = 0;
         foreach ($members as $m) {
             $sum += (int)$m['progress'];
             if (strtolower($m['Email']) === strtolower($t['leader_email'])) $leader = $m['Name'];
             $inTeam[strtolower($m['Email']) . '|' . $t['pid']] = true;
-            $d['individual'][] = [
-                'student' => $m['Name'], 'email' => strtolower($m['Email']), 'university' => str_ireplace(' of ', ' of ', (string)($m['University'] ?? '')),
-                'team' => $t['name'], 'project' => $t['title'], 'category' => $t['category'] ?: 'Uncategorized',
-                'role' => $m['role'] ?: 'Team Member', 'progress' => (int)$m['progress'], 'work' => $m['work'] ?: 'Not started',
-                'joined' => rpDate($t['created_at']),
-                'skills' => implode(', ', array_column(rpQuery($conn, "SELECT skill_name FROM skills WHERE Email = ? ORDER BY percentage DESC LIMIT 4", "s", [$m['Email']]), 'skill_name')),
-            ];
+            $d['individual'][] = rpStudentRow($conn, $m, $t['name'], $t['title'], $t['category'], (string)$t['created_at']);
         }
         $d['teams'][] = [
             'team' => $t['name'], 'project' => $t['title'], 'category' => $t['category'] ?: 'Uncategorized',
@@ -161,14 +187,8 @@ function rpDataset(mysqli $conn, string $org): array
          FROM student_projects sp JOIN student s ON s.Email = sp.Email JOIN projects p ON p.id = sp.project_id
          LEFT JOIN project_categories c ON c.category_id = p.category_id
          WHERE p.organization_email = ?", "s", [$org]) as $m) {
-        if (isset($inTeam[strtolower($m['Email']) . '|' . $m['pid']])) continue;
-        $d['individual'][] = [
-            'student' => $m['Name'], 'email' => strtolower($m['Email']), 'university' => str_ireplace(' of ', ' of ', (string)($m['University'] ?? '')),
-            'team' => 'No team', 'project' => $m['title'], 'category' => $m['category'] ?: 'Uncategorized',
-            'role' => $m['role'] ?: 'Team Member', 'progress' => (int)$m['progress'], 'work' => $m['work'] ?: 'Not started',
-            'joined' => rpDate($m['posted_at']),
-            'skills' => implode(', ', array_column(rpQuery($conn, "SELECT skill_name FROM skills WHERE Email = ? ORDER BY percentage DESC LIMIT 4", "s", [$m['Email']]), 'skill_name')),
-        ];
+        if (isset($inTeam[strtolower($m['Email']) . '|' . $m['pid']])) continue;   // already shown with the team
+        $d['individual'][] = rpStudentRow($conn, $m, 'No team', $m['title'], $m['category'], (string)$m['posted_at']);
     }
 
     // ---------- proposals ----------
@@ -182,7 +202,7 @@ function rpDataset(mysqli $conn, string $org): array
             'student' => $a['Name'] ?: $a['Email'], 'email' => strtolower($a['Email']), 'project' => $a['title'],
             'category' => $a['category'] ?: 'Uncategorized', 'status_key' => $a['status'] ?: 'pending',
             'submitted' => rpDate($a['applied_at']),
-            'skills' => implode(', ', array_column(rpQuery($conn, "SELECT skill_name FROM skills WHERE Email = ? ORDER BY percentage DESC LIMIT 3", "s", [$a['Email']]), 'skill_name')),
+            'skills' => rpStudentSkills($conn, (string)$a['Email'], 3),
         ];
     }
 
@@ -304,16 +324,25 @@ function rpBuild(array $data, array $p): array
     }));
 
     // ---------- sort ----------
-    $s = $p['sort']; $dir = $p['dir'] === 'asc' ? 1 : -1;
+    $s = $p['sort'];
+    $dir = $p['dir'] === 'asc' ? 1 : -1;
     usort($rows, function ($a, $b) use ($s, $dir) {
-        $x = $a[$s] ?? ''; $y = $b[$s] ?? '';
-        if ($x === null) $x = PHP_INT_MAX; if ($y === null) $y = PHP_INT_MAX;
+        $x = $a[$s] ?? '';
+        $y = $b[$s] ?? '';
+        if ($x === null) $x = PHP_INT_MAX;   // (no value = last)
+        if ($y === null) $y = PHP_INT_MAX;
         return $dir * (is_numeric($x) && is_numeric($y) ? $x <=> $y : strcasecmp((string)$x, (string)$y));
     });
 
     // ---------- time grouping for the trend chart ----------
     $days  = (int)round((strtotime($to) - strtotime($from)) / 86400) + 1;
-    $group = $p['group'] !== 'auto' ? $p['group'] : ($days <= 31 ? 'day' : ($days <= 120 ? 'week' : 'month'));
+    // "auto": up to a month -> per day, up to 4 months -> per week, longer -> per month
+    $group = $p['group'];
+    if ($group === 'auto') {
+        if ($days <= 31)      $group = 'day';
+        elseif ($days <= 120) $group = 'week';
+        else                  $group = 'month';
+    }
     $buckets = rpBuckets($from, $to, $group);
     foreach ($rows as $r) {
         $k = rpBucketKey($r[$field], $group);
@@ -386,7 +415,10 @@ function rpCount(array $rows, string $key, array $labels = []): array
 {
     $c = [];
     foreach ($labels as $k => $l) $c[$l] = 0;
-    foreach ($rows as $r) { $l = $labels[$r[$key]] ?? $r[$key]; $c[$l] = ($c[$l] ?? 0) + 1; }
+    foreach ($rows as $r) {
+        $l = $labels[$r[$key]] ?? $r[$key];
+        $c[$l] = ($c[$l] ?? 0) + 1;
+    }
     return array_filter($c, fn($n) => $n > 0);
 }
 
