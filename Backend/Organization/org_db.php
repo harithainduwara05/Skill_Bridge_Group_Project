@@ -62,7 +62,11 @@ function orgHandleAddCategory(mysqli $conn): void
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_POST['action'] ?? '') !== 'add_category') return;
 
-    $reply = function (array $data) { header('Content-Type: application/json'); echo json_encode($data); exit; };
+    $reply = function (array $data) {
+        header('Content-Type: application/json');
+        echo json_encode($data);
+        exit;
+    };
 
     // "  web   design " -> "web design"
     $name = trim(preg_replace('/\s+/u', ' ', (string)($_POST['name'] ?? '')));
