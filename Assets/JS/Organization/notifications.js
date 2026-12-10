@@ -30,7 +30,10 @@
         if (id) fd.append('id', id);
         // keepalive: the change is still saved when a card's link opens another page
         return fetch('notifications.php', { method: 'POST', body: fd, keepalive: true }).then(r => r.json())
-            .then(res => { if (res && typeof res.unread === 'number') setSidebarBadge(res.unread); return res; })
+            .then(res => {
+                if (res && typeof res.unread === 'number') setSidebarBadge(res.unread);
+                return res;
+            })
             .catch(() => ({ success: false }));
     }
 
