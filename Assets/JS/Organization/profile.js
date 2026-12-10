@@ -86,7 +86,10 @@ document.addEventListener('keydown', function (e) {
             // a logo upload / removal that was stopped is cancelled
             if (errors.logo) document.getElementById('logoInput').value = '';
             const remove = document.getElementById('removeLogo');
-            if (remove) { remove.value = '0'; if (window.closeRemoveLogoModal) closeRemoveLogoModal(); }
+            if (remove) {
+                remove.value = '0';
+                if (window.closeRemoveLogoModal) closeRemoveLogoModal();
+            }
             const rc = document.getElementById('rlConfirm'); if (rc) rc.disabled = false;
             form.querySelector('.field-error:not(:empty)').closest('.form-group, .avatar-wrap')
                 .scrollIntoView({ behavior: 'smooth', block: 'center' });
