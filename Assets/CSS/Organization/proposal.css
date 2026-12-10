@@ -1,16 +1,13 @@
 /* ============================================
    Organization – Proposals page
    Used by Functions/Organization/proposal.php.
-   Loaded after Assets/CSS/dashboard.css.
+   Parts: proposal list, full proposal popup, student profile, accept / reject popups.
+   (.req is in organization.css)
    ============================================ */
 
-/* =========================================================
-   MAIN
-========================================================= */
+/* ---- Main ---- */
 
-.pr-wrap {
-    padding: 14px 28px 28px;
-}
+.pr-wrap { padding: 14px 28px 28px; }
 
 .pr-head h1 {
     margin: 0;
@@ -20,15 +17,9 @@
     line-height: 1.15;
 }
 
-.pr-head p {
-    margin: 6px 0 0;
-    font-size: 15px;
-    color: #4b5563;
-}
+.pr-head p { margin: 6px 0 0; font-size: 15px; color: #4b5563; }
 
-/* =========================================================
-   FILTER BAR
-========================================================= */
+/* ---- Filter bar ---- */
 
 .pr-filters {
     display: flex;
@@ -42,10 +33,7 @@
     margin: 22px 0 18px;
 }
 
-.pr-search {
-    flex: 1 1 260px;
-    position: relative;
-}
+.pr-search { flex: 1 1 260px; position: relative; }
 
 .pr-search .material-symbols-outlined {
     position: absolute;
@@ -68,10 +56,7 @@
     color: #111827;
 }
 
-.pr-search input:focus {
-    outline: 2px solid #0f3a66;
-    background: #fff;
-}
+.pr-search input:focus { outline: 2px solid #0f3a66; background: #fff; }
 
 .pr-select {
     padding: 11px 34px 11px 14px;
@@ -99,23 +84,12 @@
     cursor: pointer;
 }
 
-.pr-sort:hover {
-    background: #dbe0e5;
-}
+.pr-sort:hover { background: #dbe0e5; }
+.pr-sort .material-symbols-outlined { font-size: 18px; }
 
-.pr-sort .material-symbols-outlined {
-    font-size: 18px;
-}
+/* ---- Proposal list ---- */
 
-/* =========================================================
-   PROPOSAL LIST
-========================================================= */
-
-.pr-list {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
+.pr-list { display: flex; flex-direction: column; gap: 18px; }
 
 .pr-card {
     background: #fff;
@@ -126,13 +100,8 @@
     transition: .2s ease;
 }
 
-.pr-card:hover {
-    box-shadow: 0 5px 18px rgba(15, 58, 102, .08);
-}
-
-.pr-card.hidden {
-    display: none;
-}
+.pr-card:hover { box-shadow: 0 5px 18px rgba(15, 58, 102, .08); }
+.pr-card.hidden { display: none; }
 
 .pr-top {
     display: flex;
@@ -142,11 +111,7 @@
     margin-bottom: 18px;
 }
 
-.pr-person {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
+.pr-person { display: flex; align-items: center; gap: 16px; }
 
 .pr-avatar {
     width: 48px;
@@ -169,21 +134,10 @@
     flex-wrap: wrap;
 }
 
-.pr-name {
-    font-size: 18px;
-    font-weight: 600;
-    color: #0f3a66;
-}
+.pr-name { font-size: 18px; font-weight: 600; color: #0f3a66; }
+.pr-school { font-size: 14px; color: #4b5563; margin-top: 2px; }
 
-.pr-school {
-    font-size: 14px;
-    color: #4b5563;
-    margin-top: 2px;
-}
-
-/* =========================================================
-   STATUS BADGES
-========================================================= */
+/* ---- Status badges ---- */
 
 .pr-badge {
     font-size: 12px;
@@ -193,24 +147,11 @@
     white-space: nowrap;
 }
 
-.pr-badge.pending {
-    background: #fef3c7;
-    color: #92400e;
-}
+.pr-badge.pending { background: #fef3c7; color: #92400e; }
+.pr-badge.accepted { background: #dcfce7; color: #166534; }
+.pr-badge.rejected { background: #fee2e2; color: #b91c1c; }
 
-.pr-badge.accepted {
-    background: #dcfce7;
-    color: #166534;
-}
-
-.pr-badge.rejected {
-    background: #fee2e2;
-    color: #b91c1c;
-}
-
-/* =========================================================
-   CARD BODY
-========================================================= */
+/* ---- Card body ---- */
 
 .pr-body {
     display: grid;
@@ -229,25 +170,10 @@
     margin-bottom: 7px;
 }
 
-.pr-section {
-    margin-bottom: 16px;
-}
-
-.pr-section:last-child {
-    margin-bottom: 0;
-}
-
-.pr-project {
-    font-size: 17px;
-    font-weight: 600;
-    color: #111827;
-}
-
-.pr-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
+.pr-section { margin-bottom: 16px; }
+.pr-section:last-child { margin-bottom: 0; }
+.pr-project { font-size: 17px; font-weight: 600; color: #111827; }
+.pr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .pr-chip {
     background: #e5e7eb;
@@ -270,19 +196,25 @@
 }
 
 .pr-portfolio-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
     height: 130px;
+    padding: 10px;
+    box-sizing: border-box;
     border: 1px solid #e5e7eb;
     border-radius: 10px;
     background: #f3f4f6;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     color: #9ca3af;
+    font-family: inherit;
+    text-align: center;
+    text-decoration: none;
 }
 
-.pr-portfolio-box .material-symbols-outlined {
-    font-size: 36px;
-}
+.pr-portfolio-box .material-symbols-outlined { font-size: 36px; }
 
 .pr-submitted {
     text-align: right;
@@ -291,9 +223,7 @@
     margin-top: 8px;
 }
 
-/* =========================================================
-   FOOTER ACTIONS
-========================================================= */
+/* ---- Footer actions ---- */
 
 .pr-foot {
     display: flex;
@@ -327,15 +257,8 @@
     transition: all .15s ease;
 }
 
-.pr-btn.outline {
-    background: #fff;
-    border-color: #0f2a4a;
-    color: #0f2a4a;
-}
-
-.pr-btn.outline:hover {
-    background: #f1f5f9;
-}
+.pr-btn.outline { background: #fff; border-color: #0f2a4a; color: #0f2a4a; }
+.pr-btn.outline:hover { background: #f1f5f9; }
 
 .pr-link {
     font-size: 14px;
@@ -348,46 +271,18 @@
     font-family: inherit;
 }
 
-.pr-link:hover {
-    text-decoration: underline;
-}
-
-.pr-actions {
-    display: flex;
-    gap: 10px;
-}
+.pr-link:hover { text-decoration: underline; }
+.pr-actions { display: flex; gap: 10px; }
 
 /* Accept / Reject buttons disappear after a decision is made */
-.pr-actions[hidden] {
-    display: none !important;
-}
+.pr-actions[hidden] { display: none !important; }
+.pr-btn.accept { background: #0f2a4a; color: #fff; }
+.pr-btn.reject { background: #e5e7eb; color: #374151; }
+.pr-btn.accept:hover { background: #0a1f38; }
+.pr-btn.reject:hover { background: #d1d5db; }
+.pr-btn[disabled] { opacity: .5; cursor: not-allowed; }
 
-.pr-btn.accept {
-    background: #0f2a4a;
-    color: #fff;
-}
-
-.pr-btn.reject {
-    background: #e5e7eb;
-    color: #374151;
-}
-
-.pr-btn.accept:hover {
-    background: #0a1f38;
-}
-
-.pr-btn.reject:hover {
-    background: #d1d5db;
-}
-
-.pr-btn[disabled] {
-    opacity: .5;
-    cursor: not-allowed;
-}
-
-/* =========================================================
-   EMPTY RESULT
-========================================================= */
+/* ---- Empty result ---- */
 
 .pr-empty {
     display: none;
@@ -399,29 +294,12 @@
     color: #6b7280;
 }
 
-.pr-empty.show {
-    display: block;
-}
+.pr-empty.show { display: block; }
+.pr-empty .material-symbols-outlined { font-size: 46px; color: #9ca3af; margin-bottom: 10px; }
+.pr-empty h3 { margin: 0 0 6px; color: #374151; }
+.pr-empty p { margin: 0; font-size: 14px; }
 
-.pr-empty .material-symbols-outlined {
-    font-size: 46px;
-    color: #9ca3af;
-    margin-bottom: 10px;
-}
-
-.pr-empty h3 {
-    margin: 0 0 6px;
-    color: #374151;
-}
-
-.pr-empty p {
-    margin: 0;
-    font-size: 14px;
-}
-
-/* =========================================================
-   MODAL
-========================================================= */
+/* ---- Modal ---- */
 
 .pr-modal-overlay {
     position: fixed;
@@ -434,9 +312,7 @@
     z-index: 9999;
 }
 
-.pr-modal-overlay.show {
-    display: flex;
-}
+.pr-modal-overlay.show { display: flex; }
 
 .pr-modal {
     width: min(680px, 100%);
@@ -449,14 +325,8 @@
 }
 
 @keyframes prModalIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px) scale(.98);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+    from { opacity: 0; transform: translateY(10px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .pr-modal-head {
@@ -468,11 +338,7 @@
     border-bottom: 1px solid #e5e7eb;
 }
 
-.pr-modal-head h2 {
-    margin: 0;
-    color: #0f3a66;
-    font-size: 21px;
-}
+.pr-modal-head h2 { margin: 0; color: #0f3a66; font-size: 21px; }
 
 .pr-modal-close {
     width: 36px;
@@ -487,13 +353,8 @@
     justify-content: center;
 }
 
-.pr-modal-close:hover {
-    background: #e5e7eb;
-}
-
-.pr-modal-body {
-    padding: 24px;
-}
+.pr-modal-close:hover { background: #e5e7eb; }
+.pr-modal-body { padding: 24px; }
 
 .pr-modal-footer {
     display: flex;
@@ -503,85 +364,25 @@
     border-top: 1px solid #e5e7eb;
 }
 
-/* =========================================================
-   CONFIRMATION MODAL
-========================================================= */
+/* ---- Accept / Reject popup buttons ---- */
+.pr-cancel-btn { background: #e5e7eb; color: #374151; }
+.pr-confirm-btn { background: #0f2a4a; color: #fff; }
+.pr-confirm-btn.danger { background: #b91c1c; }
 
-.pr-confirm-icon {
-    width: 54px;
-    height: 54px;
-    border-radius: 50%;
-    background: #e5edf5;
-    color: #0f3a66;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 16px;
-}
-
-.pr-confirm-icon .material-symbols-outlined {
-    font-size: 28px;
-}
-
-.pr-confirm-content {
-    text-align: center;
-}
-
-.pr-confirm-content h3 {
-    margin: 0 0 8px;
-    color: #111827;
-    font-size: 20px;
-}
-
-.pr-confirm-content p {
-    margin: 0;
-    color: #6b7280;
-    line-height: 1.5;
-    font-size: 14px;
-}
-
-.pr-cancel-btn {
-    background: #e5e7eb;
-    color: #374151;
-}
-
-.pr-confirm-btn {
-    background: #0f2a4a;
-    color: #fff;
-}
-
-.pr-confirm-btn.danger {
-    background: #b91c1c;
-}
-
-/* =========================================================
-   FULL PROPOSAL POPUP  (matches the SkillBridge dashboard theme)
-========================================================= */
+/* ---- Full proposal popup (matches the skillbridge dashboard theme) ---- */
 
 .pf-modal { width: min(920px, 100%); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; }
 .pf-scroll { overflow-y: auto; background: #f5f7fb; }
-
 .pf-hero { position: relative; padding: 22px 26px 18px; background: #fff; border-bottom: 1px solid #e5e7eb; }
-.pf-close {
-    position: absolute; top: 16px; right: 16px; width: 36px; height: 36px; border-radius: 8px; border: none;
-    background: transparent; color: #6b7280; cursor: pointer; display: flex; align-items: center; justify-content: center;
-}
+.pf-close { position: absolute; top: 16px; right: 16px; width: 36px; height: 36px; border-radius: 8px; border: none; background: transparent; color: #6b7280; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .pf-close:hover { background: #f3f4f6; color: #0f2a4a; }
 .pf-kicker { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b7280; }
 .pf-title { margin: 6px 0 10px; font-size: 24px; font-weight: 800; line-height: 1.3; color: #0f3a66; padding-right: 44px; }
 .pf-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; color: #6b7280; }
 .pf-hero-meta > span:not(.pr-badge) { display: inline-flex; align-items: center; gap: 4px; }
 .pf-hero-meta .material-symbols-outlined { font-size: 16px; }
-
-.pf-student {
-    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-    margin: 18px 26px 0; padding: 16px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff;
-}
-.pf-avatar {
-    width: 64px; height: 64px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center; border: 2px solid #e5e7eb;
-    background: linear-gradient(135deg, #1e3a5f, #0f8f82); color: #fff; font-weight: 700; font-size: 24px;
-}
+.pf-student { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 18px 26px 0; padding: 16px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
+.pf-avatar { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 2px solid #e5e7eb; background: linear-gradient(135deg, #1e3a5f, #0f8f82); color: #fff; font-weight: 700; font-size: 24px; }
 .pf-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .pf-student-info { flex: 1; min-width: 180px; }
 .pf-name { font-size: 18px; font-weight: 700; color: #0f2a4a; }
@@ -592,31 +393,21 @@
 .pf-mini-stats > div { min-width: 78px; text-align: center; padding: 8px 10px; border-radius: 10px; background: #f8fafc; border: 1px solid #e5e7eb; }
 .pf-mini-stats strong { display: block; font-size: 18px; font-weight: 800; color: #0f2a4a; }
 .pf-mini-stats span { font-size: 10.5px; color: #6b7280; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
-
 .pf-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; padding: 16px 26px 22px; }
 .pf-main { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 18px; }
 .pf-sec + .pf-sec { margin-top: 18px; padding-top: 18px; border-top: 1px solid #f1f3f6; }
-.pf-sec h4 {
-    display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12px; font-weight: 700;
-    text-transform: uppercase; letter-spacing: .06em; color: #6b7280;
-}
+.pf-sec h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; }
 .pf-sec h4 .material-symbols-outlined { font-size: 18px; color: #0f3a66; }
 .pf-sec p { margin: 0; font-size: 14px; line-height: 1.7; color: #374151; }
-
 .pf-plan { list-style: none; margin: 0; padding: 0; position: relative; }
 .pf-plan::before { content: ''; position: absolute; left: 13px; top: 8px; bottom: 8px; width: 2px; background: #e5e7eb; }
 .pf-plan li { position: relative; display: flex; gap: 12px; padding: 6px 0; }
-.pf-dot {
-    width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
-    background: #0f2a4a; color: #fff; font-size: 12px; font-weight: 700;
-}
+.pf-dot { width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; z-index: 1; display: flex; align-items: center; justify-content: center; background: #0f2a4a; color: #fff; font-size: 12px; font-weight: 700; }
 .pf-when { font-size: 12px; font-weight: 700; color: #0f3a66; }
 .pf-task { font-size: 14px; color: #374151; line-height: 1.5; }
-
 .pf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .pf-chip { padding: 5px 12px; border-radius: 6px; background: #e8effa; color: #0f3a66; font-size: 12.5px; font-weight: 600; }
 .pf-muted { font-size: 13px; color: #9ca3af; }
-
 .pf-side { display: flex; flex-direction: column; gap: 12px; }
 .pf-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; }
 .pf-box-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px; }
@@ -630,7 +421,6 @@
 .pf-link { display: inline-flex; align-items: center; gap: 3px; margin-right: 12px; font-size: 13px; font-weight: 600; color: #0f3a66; text-decoration: none; }
 .pf-link .material-symbols-outlined { font-size: 14px; }
 .pf-link:hover { text-decoration: underline; }
-
 .pf-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 26px 18px; border-top: 1px solid #e5e7eb; background: #fff; }
 .pf-foot-right { display: flex; gap: 10px; }
 .pf-foot .material-symbols-outlined { font-size: 18px; }
@@ -646,61 +436,39 @@
     .pf-foot .pr-btn { width: 100%; }
 }
 
-/* =========================================================
-   STUDENT PROFILE (same page)  – dashboard theme
-========================================================= */
+/* ---- Student profile (same page) – dashboard theme ---- */
 
 .sp-page { padding: 14px 28px 28px; }
 .sp-page[hidden] { display: none; }
-
 .sp-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-.sp-back {
-    display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 8px;
-    border: 1px solid #0f2a4a; background: #fff; color: #0f2a4a; font-family: inherit;
-    font-size: 14px; font-weight: 500; cursor: pointer; transition: all .15s ease;
-}
+.sp-back { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 8px; border: 1px solid #0f2a4a; background: #fff; color: #0f2a4a; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .15s ease; }
 .sp-back .material-symbols-outlined { font-size: 18px; transition: transform .15s ease; }
 .sp-back:hover { background: #f1f5f9; }
 .sp-back:hover .material-symbols-outlined { transform: translateX(-3px); }
 .sp-crumbs { display: flex; align-items: center; gap: 4px; font-size: 13px; color: #9ca3af; }
 .sp-crumbs .material-symbols-outlined { font-size: 16px; }
 .sp-crumbs strong { color: #374151; font-weight: 600; }
-
 .sp-sheet { animation: spIn .2s ease; }
 @keyframes spIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .sp-body { display: flex; flex-direction: column; gap: 16px; }
 
 /* Header card – same style as the dashboard profile card */
-.sp-headcard {
-    display: flex; gap: 24px; align-items: flex-start; background: #fff; border: 1px solid #e5e7eb;
-    border-radius: 16px; padding: 28px;
-}
-.sp-avatar {
-    width: 150px; height: 150px; border-radius: 50%; flex-shrink: 0; overflow: hidden;
-    background: linear-gradient(135deg, #1e3a5f, #0f8f82); color: #fff; font-size: 56px; font-weight: 700;
-    display: flex; align-items: center; justify-content: center; border: 3px solid #e5e7eb;
-}
+.sp-headcard { display: flex; gap: 24px; align-items: flex-start; background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 28px; }
+.sp-avatar { width: 150px; height: 150px; border-radius: 50%; flex-shrink: 0; overflow: hidden; background: linear-gradient(135deg, #1e3a5f, #0f8f82); color: #fff; font-size: 56px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 3px solid #e5e7eb; }
 .sp-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .sp-head-info { flex: 1; min-width: 0; }
 .sp-head-info h2 { margin: 0; font-size: 28px; font-weight: 800; color: #0f2a4a; line-height: 1.2; }
 .sp-degree { font-size: 17px; color: #1f2937; margin-top: 6px; }
 .sp-uni { font-size: 17px; color: #1f2937; margin-top: 2px; }
-.sp-applied {
-    display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 7px 12px;
-    border-radius: 8px; background: #e8effa; color: #0f3a66; font-size: 13.5px;
-}
+.sp-applied { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 7px 12px; border-radius: 8px; background: #e8effa; color: #0f3a66; font-size: 13.5px; }
 .sp-applied .material-symbols-outlined { font-size: 18px; }
 .sp-socials { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-.sp-social {
-    display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 8px;
-    border: 1px solid #0f2a4a; background: #fff; color: #0f2a4a; font-size: 14px; font-weight: 500;
-    text-decoration: none; transition: background .15s ease;
-}
+.sp-social { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 8px; border: 1px solid #0f2a4a; background: #fff; color: #0f2a4a; font-size: 14px; font-weight: 500; text-decoration: none; transition: background .15s ease; }
 .sp-social .material-symbols-outlined { font-size: 18px; }
 .sp-social:hover { background: #f1f5f9; }
 
 /* Stat cards – same style as the dashboard stat cards */
-.sp-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.sp-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
 .sp-stat { display: flex; align-items: center; gap: 14px; background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 18px; }
 .sp-stat-icon { width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .sp-stat-icon .material-symbols-outlined { font-size: 22px; }
@@ -713,14 +481,10 @@
 
 /* Section cards */
 .sp-section { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 20px 22px; }
-.sp-section h4 {
-    display: flex; align-items: center; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 700;
-    color: #6b7280; text-transform: uppercase; letter-spacing: .06em;
-}
+.sp-section h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .06em; }
 .sp-section h4 .material-symbols-outlined { font-size: 18px; color: #0f3a66; }
 .sp-bio { margin: 0; font-size: 15px; line-height: 1.7; color: #374151; }
 .sp-empty { margin: 0; font-size: 13px; color: #9ca3af; font-style: italic; }
-
 .sp-skills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .sp-skill { border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; }
 .sp-skill-top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
@@ -730,13 +494,10 @@
 .sp-bar { height: 8px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
 .sp-bar span { display: block; height: 100%; border-radius: 999px; background: #0f3a66; }
 .sp-bar.done span { background: #16a34a; }
-
 .sp-list { display: flex; flex-direction: column; gap: 10px; }
 .sp-card, .sp-cert { display: flex; gap: 12px; align-items: flex-start; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; }
 .sp-cert { align-items: center; }
-.sp-card-icon, .sp-cert-icon {
-    width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-}
+.sp-card-icon, .sp-cert-icon { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .sp-card-icon { background: #e8f0fe; color: #2563eb; }
 .sp-cert-icon { background: #ffedd5; color: #ea580c; }
 .sp-card-body { flex: 1; min-width: 0; }
@@ -745,7 +506,6 @@
 .sp-card-link { display: inline-flex; align-items: center; gap: 3px; margin-top: 8px; font-size: 13px; font-weight: 600; color: #0f3a66; text-decoration: none; }
 .sp-card-link .material-symbols-outlined { font-size: 15px; }
 .sp-card-link:hover { text-decoration: underline; }
-
 .sp-proj { border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; }
 .sp-proj-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
 .sp-proj-meta { font-size: 13px; color: #6b7280; margin-top: 2px; }
@@ -755,9 +515,6 @@
 .sp-status.done    { background: #dcfce7; color: #166534; }
 .sp-status.pending { background: #fef3c7; color: #92400e; }
 
-@media (max-width: 900px) {
-    .sp-stats { grid-template-columns: repeat(2, 1fr); }
-}
 @media (max-width: 640px) {
     .sp-page { padding: 12px 16px 24px; }
     .sp-headcard { flex-direction: column; padding: 20px; }
@@ -766,77 +523,39 @@
     .sp-skills { grid-template-columns: 1fr; }
 }
 
-/* =========================================================
-   REJECT MODAL
-========================================================= */
+/* ---- Accept / Reject: button states ---- */
 
 .rj-modal { width: min(560px, 100%); }
-
-.rj-head {
-    display: flex; align-items: flex-start; gap: 14px;
-    padding: 20px 22px 16px; border-bottom: 1px solid #eef0f3;
-}
-.rj-head-icon {
-    width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
-    background: #fef2f2; color: #dc2626; display: flex; align-items: center; justify-content: center;
-}
+.rj-head { display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px 16px; border-bottom: 1px solid #eef0f3; }
+.rj-head-icon { width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; background: #fef2f2; color: #dc2626; display: flex; align-items: center; justify-content: center; }
 .rj-head-text { flex: 1; min-width: 0; }
 .rj-head-text h3 { margin: 0; font-size: 18px; color: #111827; }
 .rj-head-text p { margin: 4px 0 0; font-size: 13px; color: #6b7280; line-height: 1.5; }
 .rj-head-text strong { color: #374151; font-weight: 600; }
-.rj-close {
-    background: none; border: none; cursor: pointer; color: #6b7280;
-    padding: 4px; border-radius: 8px; display: flex;
-}
+.rj-close { background: none; border: none; cursor: pointer; color: #6b7280; padding: 4px; border-radius: 8px; display: flex; }
 .rj-close:hover { background: #f3f4f6; color: #111827; }
-
 .rj-body { padding: 18px 22px 6px; }
-.rj-label {
-    display: block; font-size: 12px; font-weight: 700; letter-spacing: .04em;
-    text-transform: uppercase; color: #6b7280; margin-bottom: 10px;
-}
+.rj-label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; margin-bottom: 10px; }
 .rj-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.rj-chip {
-    border: 1px solid #e5e7eb; background: #f9fafb; color: #374151; font-family: inherit;
-    font-size: 12.5px; padding: 6px 12px; border-radius: 999px; cursor: pointer; text-align: left;
-    transition: all .15s ease;
-}
+.rj-chip { border: 1px solid #e5e7eb; background: #f9fafb; color: #374151; font-family: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 999px; cursor: pointer; text-align: left; transition: all .15s ease; }
 .rj-chip:hover { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
 .rj-chip.picked { border-color: #dc2626; background: #fef2f2; color: #b91c1c; font-weight: 600; }
-
-#rjReason {
-    width: 100%; box-sizing: border-box; resize: vertical; min-height: 100px;
-    border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px;
-    font-family: inherit; font-size: 14px; line-height: 1.5; color: #111827; outline: none;
-}
+#rjReason { width: 100%; box-sizing: border-box; resize: vertical; min-height: 100px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; line-height: 1.5; color: #111827; outline: none; }
 #rjReason:focus { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(59,130,246,.12); }
 #rjReason.invalid { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,.12); }
-
 .rj-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; min-height: 18px; }
 .rj-error { font-size: 12.5px; color: #dc2626; }
 .rj-count { font-size: 12px; color: #9ca3af; margin-left: auto; }
-
-.rj-note {
-    display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; padding: 10px 12px;
-    border-radius: 10px; background: #eff6ff; color: #1e40af; font-size: 12.5px;
-}
+.rj-note { display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; padding: 10px 12px; border-radius: 10px; background: #eff6ff; color: #1e40af; font-size: 12.5px; }
 .rj-note .material-symbols-outlined { font-size: 18px; }
-
-.rj-foot {
-    display: flex; justify-content: flex-end; gap: 10px;
-    padding: 14px 22px 20px; border-top: 1px solid #eef0f3;
-}
+.rj-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px 20px; border-top: 1px solid #eef0f3; }
 #rjSubmit .material-symbols-outlined { font-size: 18px; }
 
 /* Accept popup = same layout as Reject, in green */
 .rj-head-icon.accept { background: #dcfce7; color: #16a34a; }
 .rj-chip.ac-chip:hover { border-color: #86efac; background: #f0fdf4; color: #166534; }
 .rj-chip.ac-chip.picked { border-color: #16a34a; background: #f0fdf4; color: #166534; }
-#acMessage {
-    width: 100%; box-sizing: border-box; resize: vertical; min-height: 100px;
-    border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px;
-    font-family: inherit; font-size: 14px; line-height: 1.5; color: #111827; outline: none;
-}
+#acMessage { width: 100%; box-sizing: border-box; resize: vertical; min-height: 100px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; line-height: 1.5; color: #111827; outline: none; }
 #acMessage:focus { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(59,130,246,.12); }
 #acMessage.invalid { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,.12); }
 .pr-confirm-btn.success { background: #15803d; }
@@ -850,66 +569,26 @@
     .rj-foot .pr-btn { width: 100%; }
 }
 
-/* =========================================================
-   TOAST
-   The "Proposal accepted / rejected" message uses the shared
-   Assets/CSS/flash-toast.css (same as Manage Projects).
-   Add Proposals-only changes here with the .pr-flash class, e.g.
-   .flash-toast.pr-flash { top: 80px; }
-========================================================= */
+/* The "Proposal accepted / rejected" message uses the shared Assets/CSS/flash-toast.css. */
 
-/* =========================================================
-   RESPONSIVE
-========================================================= */
+/* ---- Responsive ---- */
 
 @media (max-width: 900px) {
-
-    .pr-body {
-        grid-template-columns: 1fr;
-    }
-
+    .pr-body { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {
-
-    .pr-wrap {
-        padding: 12px 16px 24px;
-    }
-
-    .pr-head h1 {
-        font-size: 26px;
-    }
-
-    .pr-top {
-        flex-direction: column;
-    }
-
-    .pr-foot {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .pr-actions {
-        justify-content: stretch;
-    }
-
-    .pr-actions .pr-btn {
-        flex: 1;
-    }
-
-    .pr-modal-footer {
-        flex-direction: column;
-    }
-
+    .pr-wrap { padding: 12px 16px 24px; }
+    .pr-head h1 { font-size: 26px; }
+    .pr-top { flex-direction: column; }
+    .pr-foot { flex-direction: column; align-items: stretch; }
+    .pr-actions { justify-content: stretch; }
+    .pr-actions .pr-btn { flex: 1; }
+    .pr-modal-footer { flex-direction: column; }
 }
 
-/* =========================================================
-   PORTFOLIO BOX (card) + PREVIEW POPUP
-========================================================= */
-.pr-portfolio-box { flex-direction: column; gap: 4px; width: 100%; padding: 10px; text-align: center;
-                    font-family: inherit; box-sizing: border-box; text-decoration: none; }
+/* ---- Portfolio box (card) + preview popup ---- */
 .pf-box-hint { font-size: 11.5px; color: #64748b; }
-
 .pv-modal { width: min(900px, 100%); display: flex; flex-direction: column; }
 .pv-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid #eef0f3; }
 .pv-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -956,20 +635,15 @@
 .pr-more-btn:hover { background: #f3f4f6; }
 /* the PDF preview could not be loaded */
 .pv-error { color: #64748b; font-size: 14px; padding: 20px; text-align: center; }
-/* ---------- Student rating (feedback from organizations, project_feedback) ---------- */
-.pr-name-row { flex-wrap: wrap; }
+/* ---- Student rating (feedback from organizations) ---- */
 .pr-rating { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
              background: #fef3c7; color: #92400e; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .pr-rating .material-symbols-outlined { font-size: 15px; color: #f59e0b; font-variation-settings: 'FILL' 1; }
 .pr-rating small { font-weight: 500; color: #a16207; margin-left: 1px; }
 .pr-rating.none { background: #f1f5f9; color: #64748b; font-weight: 600; }
-
 .pf-mini-rating strong { color: #b45309 !important; }
-
-.sp-stats { grid-template-columns: repeat(5, 1fr); }
 .sp-stat-icon.amber { background: #fef3c7; color: #d97706; }
 .sp-stat-icon.amber .material-symbols-outlined { font-variation-settings: 'FILL' 1; }
-
 .sp-stars { color: #f59e0b; letter-spacing: 1px; font-size: 15px; }
 .sp-stars .off { color: #e2e8f0; }
 .sp-rating-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
@@ -985,15 +659,14 @@
 .sp-review-date { font-size: 12px; color: #94a3b8; }
 .sp-review-meta { font-size: 12.5px; color: #475569; margin: 4px 0 6px; }
 .sp-review-text { margin: 0; font-size: 13.5px; color: #334155; line-height: 1.55; }
-
 @media (max-width: 1100px) { .sp-stats { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 700px)  { .sp-stats { grid-template-columns: repeat(2, 1fr); } .sp-comps { grid-template-columns: 1fr; } }
+@media (max-width: 700px)  {
+    .sp-stats { grid-template-columns: repeat(2, 1fr); }
+    .sp-comps { grid-template-columns: 1fr; }
+}
 
-/* ---------- Portfolio: GitHub account, technologies, status (student_portfolio_projects) ---------- */
+/* ---- Portfolio: GitHub account, technologies, status ---- */
 .pv-meta, .sp-card-meta { font-size: 12px; color: #64748b; margin: 2px 0 6px; }
 .pv-tech { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .pv-tech span { background: #eef2ff; color: #3730a3; font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
 .sp-card-img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex-shrink: 0; border: 1px solid #e5e7eb; }
-
-/* required field mark (*), red like Post Project / Profile */
-.req { color: #dc2626; font-weight: 700; margin-left: 2px; }

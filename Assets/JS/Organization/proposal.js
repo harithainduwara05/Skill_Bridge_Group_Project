@@ -751,7 +751,11 @@ document.addEventListener('click', function (e) {
         if ((it.tech || []).length) {
             const tags = document.createElement('div');
             tags.className = 'pv-tech';
-            it.tech.forEach(t => { const s = document.createElement('span'); s.textContent = t; tags.appendChild(s); });
+            it.tech.forEach(t => {
+                const s = document.createElement('span');
+                s.textContent = t;
+                tags.appendChild(s);
+            });
             card.appendChild(tags);
         }
         if (!it.link) {
