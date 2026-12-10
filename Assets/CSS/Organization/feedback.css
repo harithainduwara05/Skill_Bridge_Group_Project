@@ -1,12 +1,12 @@
 /* ============================================
    Organization – Feedback page
    Used by Functions/Organization/feedback.php.
-   Loaded after Assets/CSS/dashboard.css.
+   (.req is in organization.css)
    ============================================ */
 
 .fb-wrap { padding: 14px 28px 28px; }
 
-/* ---- heading ---- */
+/* ---- Page title and buttons ---- */
 .fb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .fb-head h1 { margin: 0; font-size: 32px; font-weight: 800; color: #0f3a66; line-height: 1.15; }
 .fb-head p { margin: 6px 0 0; font-size: 14.5px; color: #4b5563; }
@@ -18,7 +18,7 @@
 .fb-btn.outline { background: #fff; border-color: #cbd5e1; color: #1f2937; }
 .fb-btn.outline:hover { background: #f1f5f9; }
 
-/* ---- stat cards ---- */
+/* ---- Stat cards ---- */
 .fb-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
 .fb-stat { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 16px 18px; }
 .fb-stat-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
@@ -33,13 +33,13 @@
 .fb-star { color: #d1d5db; font-variation-settings: 'FILL' 1; }
 .fb-star.on { color: #f59e0b; }
 
-/* ---- filter bar ---- */
+/* ---- Filter bar ---- */
 .fb-filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px 14px; margin-bottom: 18px; }
 .fb-select-wrap { position: relative; }
 .fb-select-wrap .lead { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 18px; color: #4b5563; pointer-events: none; }
 .fb-select { padding: 10px 34px 10px 38px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; font-family: inherit; font-size: 14px; color: #374151; cursor: pointer; }
 
-/* ---- review cards ---- */
+/* ---- Feedback cards ---- */
 .fb-list { display: flex; flex-direction: column; gap: 18px; }
 .fb-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 22px 24px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
 .fb-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
@@ -68,13 +68,13 @@
 .fb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .fb-chip { background: #dbeafe; color: #1e3a5f; font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px; }
 
-.fb-foot { display: flex; justify-content: flex-end; align-items: center; gap: 22px; flex-wrap: wrap; margin-top: 4px; }
+.fb-foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
 
-/* ---- load more ---- */
+/* ---- Load more ---- */
 .fb-more { text-align: center; margin-top: 26px; }
 .fb-more p { margin: 10px 0 0; font-size: 13px; color: #6b7280; }
 
-/* ---- search + clear ---- */
+/* ---- Search, clear and empty message ---- */
 .fb-search { position: relative; flex: 1; min-width: 220px; }
 .fb-search .material-symbols-outlined { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 19px; color: #6b7280; }
 .fb-search input { width: 100%; box-sizing: border-box; padding: 10px 12px 10px 40px; border: 1px solid #d1d5db; border-radius: 10px; font-family: inherit; font-size: 14px; outline: none; }
@@ -86,7 +86,7 @@
 .fb-empty .material-symbols-outlined { font-size: 38px; color: #9ca3af; display: block; margin-bottom: 6px; }
 .fb-new { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; }
 
-/* ---- submit feedback modal ---- */
+/* ---- Give Feedback popup ---- */
 .fb-overlay { position: fixed; inset: 0; z-index: 5000; background: rgba(15,23,42,.45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
               display: none; align-items: center; justify-content: center; padding: 16px; }
 .fb-overlay.open { display: flex; }
@@ -147,8 +147,15 @@
 .fb-quick button { border: 1px dashed #cbd5e1; background: #fff; color: #374151; font-family: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; cursor: pointer; }
 .fb-quick button:hover { border-color: #0f3a66; color: #0f3a66; }
 .fb-note { display: flex; gap: 8px; padding: 12px 14px; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 13.5px; line-height: 1.5; }
+.fb-note .material-symbols-outlined { flex-shrink: 0; }
+/* "Feedback is final" note at the end of the form */
+.fb-final-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 10px;
+                 background: #f1f5f9; border: 1px solid #e2e8f0; color: #334155; font-size: 13px; line-height: 1.5; }
+.fb-final-note .material-symbols-outlined { font-size: 18px; color: #1e3a5f; flex-shrink: 0; }
+/* note / fields / submit button are switched on and off with the hidden attribute */
+#fbNoProjects[hidden], #fbFields[hidden], #fbSubmitBtn[hidden] { display: none !important; }
 
-/* ---- feedback details ---- */
+/* ---- Feedback details popup ---- */
 .fv-modal { width: min(860px, 100%); }
 .fv-head { display: flex; gap: 18px; align-items: flex-start; padding: 20px 22px 16px; border-bottom: 1px solid #e5e7eb; }
 .fv-head-main { flex: 1; min-width: 0; }
@@ -187,12 +194,35 @@
 .fv-member-role { font-size: 12px; color: #6b7280; }
 .fv-info-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid #f1f3f6; font-size: 13px; }
 .fv-info-row:first-child { border-top: none; }
-.fv-info-row span { color: #6b7280; } .fv-info-row strong { color: #111827; font-weight: 600; text-align: right; }
+.fv-info-row span { color: #6b7280; }
+.fv-info-row strong { color: #111827; font-weight: 600; text-align: right; }
 .fv-empty { font-size: 13px; color: #9ca3af; font-style: italic; }
 
-@media (max-width: 700px) { .fv-stats { grid-template-columns: 1fr; } .fv-two { grid-template-columns: 1fr; } .fv-head { flex-wrap: wrap; } .fv-comp { grid-template-columns: 100px 1fr 36px; } }
+/* ---- Smaller screens ---- */
+@media (max-width: 1100px) {
+    .fb-stats { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 900px) {
+    .fb-body { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+    .fv-stats,
+    .fv-two { grid-template-columns: 1fr; }
+    .fv-head { flex-wrap: wrap; }
+    .fv-comp { grid-template-columns: 100px 1fr 36px; }
+}
+@media (max-width: 600px) {
+    .fb-wrap { padding: 12px 16px 24px; }
+    .fb-head h1 { font-size: 24px; }
+    .fb-stats,
+    .fb-comp-grid { grid-template-columns: 1fr; }
+    .fb-search { min-width: 100%; }
+    .fb-top { flex-direction: column; }
+    .fb-rating { text-align: left; }
+    .fb-rating .stars { justify-content: flex-start; }
+}
 
-/* print only the feedback details */
+/* ---- Print: only the feedback details popup ---- */
 @media print {
     body * { visibility: hidden !important; }
     #fbViewModal, #fbViewModal * { visibility: visible !important; }
@@ -201,22 +231,3 @@
     #fbViewModal .fv-foot, #fbViewModal .fb-x { display: none !important; }
     .fv-body { overflow: visible !important; }
 }
-
-@media (max-width: 600px) { .fb-comp-grid { grid-template-columns: 1fr; } .fb-search { min-width: 100%; } }
-
-@media (max-width: 1100px) { .fb-stats { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 900px)  { .fb-body { grid-template-columns: 1fr; } }
-@media (max-width: 600px)  { .fb-wrap { padding: 12px 16px 24px; } .fb-head h1 { font-size: 24px; } .fb-stats { grid-template-columns: 1fr; } .fb-top { flex-direction: column; } .fb-rating { text-align: left; } .fb-rating .stars { justify-content: flex-start; } }
-
-/* note / fields / submit button are switched on and off with the hidden attribute */
-#fbNoProjects[hidden], #fbFields[hidden], #fbSubmitBtn[hidden] { display: none !important; }
-.fb-note .material-symbols-outlined { flex-shrink: 0; }
-.fb-foot { gap: 10px; }
-
-/* "Feedback is final" note at the end of the form */
-.fb-final-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 10px;
-                 background: #f1f5f9; border: 1px solid #e2e8f0; color: #334155; font-size: 13px; line-height: 1.5; }
-.fb-final-note .material-symbols-outlined { font-size: 18px; color: #1e3a5f; flex-shrink: 0; }
-
-/* required field mark (*), red like Post Project / Profile */
-.req { color: #dc2626; font-weight: 700; margin-left: 2px; }
