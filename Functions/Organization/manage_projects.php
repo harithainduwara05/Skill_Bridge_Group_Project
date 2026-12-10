@@ -17,6 +17,7 @@ include "../../Includes/actor_layout/actor_header.php";
 
 <main class="content">
 
+    <!-- Page title -->
     <div class="dashboard-header">
         <div>
             <h1>Project Management</h1>
@@ -349,6 +350,7 @@ include "../../Includes/actor_layout/actor_header.php";
         </div>
     </div>
 
+    <!-- Popup: this project can't be deleted (and why) -->
     <div class="confirm-modal-overlay" id="deleteBlockedModal">
         <div class="confirm-modal">
             <div class="confirm-modal-icon" style="background:#fef3c7; color:#d97706;">
