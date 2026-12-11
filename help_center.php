@@ -17,19 +17,20 @@ $userName = $currentUser['username'] ?? 'Guest';
 $userRole = strtolower($currentUser['role'] ?? 'guest');
 
 // Determine Dashboard Back-Link
-$dashboardUrl = '/Skill_Bridge_Group_Project/index.php';
+$baseUrl = $GLOBALS['BASE_URL'] ?? '';
+$dashboardUrl = $baseUrl . '/index.php';
 switch ($userRole) {
     case 'admin':
-        $dashboardUrl = '/Skill_Bridge_Group_Project/Functions/Admin/dashboard.php';
+        $dashboardUrl = $baseUrl . '/Functions/Admin/dashboard.php';
         break;
     case 'student':
-        $dashboardUrl = '/Skill_Bridge_Group_Project/Functions/Student/dashboard.php';
+        $dashboardUrl = $baseUrl . '/Functions/Student/dashboard.php';
         break;
     case 'organization':
-        $dashboardUrl = '/Skill_Bridge_Group_Project/Functions/Organization/dashboard.php';
+        $dashboardUrl = $baseUrl . '/Functions/Organization/dashboard.php';
         break;
     case 'company':
-        $dashboardUrl = '/Skill_Bridge_Group_Project/Functions/Company/dashboard.php';
+        $dashboardUrl = $baseUrl . '/Functions/Company/dashboard.php';
         break;
 }
 
@@ -249,7 +250,7 @@ if ($userRole === 'admin') {
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
 
     <!-- Help Center Stylesheet -->
-    <link rel="stylesheet" href="/Skill_Bridge_Group_Project/Assets/CSS/help_center.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars($baseUrl) ?>/Assets/CSS/help_center.css?v=<?= time() ?>">
 </head>
 <body class="hc-body">
 
@@ -288,7 +289,7 @@ if ($userRole === 'admin') {
                         <span><?= htmlspecialchars($userName) ?></span>
                     </a>
                 <?php else: ?>
-                    <a href="/Skill_Bridge_Group_Project/Auth/login.php" class="hc-user-pill">
+                    <a href="<?= htmlspecialchars($baseUrl) ?>/Auth/login.php" class="hc-user-pill">
                         <span class="material-symbols-outlined" style="font-size:18px;">login</span>
                         <span>Sign In</span>
                     </a>
@@ -519,7 +520,7 @@ if ($userRole === 'admin') {
                                 To protect your privacy, complaints can strictly be viewed only by the person who submitted them and system administrators. Please sign in to track your submissions.
                             </p>
                             <div style="display: inline-flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
-                                <a href="/Skill_Bridge_Group_Project/Auth/login.php" class="hc-btn-primary" style="text-decoration:none;">
+                                <a href="<?= htmlspecialchars($baseUrl) ?>/Auth/login.php" class="hc-btn-primary" style="text-decoration:none;">
                                     <span class="material-symbols-outlined" style="font-size:18px;">login</span>
                                     <span>Sign In to Track Complaints</span>
                                 </a>
@@ -857,6 +858,7 @@ if ($userRole === 'admin') {
     </div>
 
     <!-- Help Center JavaScript Engine -->
-    <script src="/Skill_Bridge_Group_Project/Assets/JS/help_center.js?v=<?= time() ?>"></script>
+    <script>window.SKILLBRIDGE_BASE_URL = <?= json_encode($baseUrl) ?>;</script>
+    <script src="<?= htmlspecialchars($baseUrl) ?>/Assets/JS/help_center.js?v=<?= time() ?>"></script>
 </body>
 </html>

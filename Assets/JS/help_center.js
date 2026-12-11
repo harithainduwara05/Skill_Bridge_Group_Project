@@ -267,7 +267,8 @@ document.addEventListener('DOMContentLoaded', () => {
             formData.append('priority', priority);
             formData.append('discription', description);
 
-            fetch('/Skill_Bridge_Group_Project/help_center.php', {
+            const baseUrl = window.SKILLBRIDGE_BASE_URL || '';
+            fetch(baseUrl + '/help_center.php', {
                 method: 'POST',
                 body: formData
             })

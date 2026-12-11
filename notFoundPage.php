@@ -2,11 +2,12 @@
 http_response_code(404);
 require_once __DIR__.'/Session/Session.php';
 $role=current_user()['role'] ??null;
+$baseUrl = $GLOBALS['BASE_URL'] ?? '';
 ?>
 <html>
     <head>
-        <link rel="icon" type="image/png" href="/Skill_Bridge_Group_Project/Assets/Images/logo.png" />
-        <link rel="stylesheet" href="/Skill_Bridge_Group_Project/Assets/CSS/index.css" />
+        <link rel="icon" type="image/png" href="<?= htmlspecialchars($baseUrl) ?>/Assets/Images/logo.png" />
+        <link rel="stylesheet" href="<?= htmlspecialchars($baseUrl) ?>/Assets/CSS/index.css" />
     </head>
     <body class='notfound'>
         <h1>404</h1>
@@ -19,22 +20,23 @@ $role=current_user()['role'] ??null;
     </body>
     <script>
         const role="<?php echo $role ?? '';?>";
+        const baseUrl = <?php echo json_encode($baseUrl); ?>;
         const task = () => {
             switch(role){
                 case 'admin':
-                    window.location.href='/Skill_Bridge_Group_Project/Functions/Admin/dashboard.php';
+                    window.location.href=baseUrl + '/Functions/Admin/dashboard.php';
                     break;
                 case 'organization':
-                    window.location.href='/Skill_Bridge_Group_Project/Functions/Organization/dashboard.php';
+                    window.location.href=baseUrl + '/Functions/Organization/dashboard.php';
                     break;
                 case 'company':
-                    window.location.href='/Skill_Bridge_Group_Project/Functions/Company/dashboard.php';
+                    window.location.href=baseUrl + '/Functions/Company/dashboard.php';
                     break;
                 case 'student':
-                    window.location.href='/Skill_Bridge_Group_Project/Functions/Student/dashboard.php';
+                    window.location.href=baseUrl + '/Functions/Student/dashboard.php';
                     break;
                 default:
-                    window.location.href='/Skill_Bridge_Group_Project/index.php';
+                    window.location.href=baseUrl + '/index.php';
                     break;
             }
 
