@@ -18,6 +18,7 @@ include "../../Includes/actor_layout/actor_header.php";
 
 
 <main class="content">
+    <!-- "Welcome back, <organization>" -->
     <div class="dashboard-header">
 
         <div>

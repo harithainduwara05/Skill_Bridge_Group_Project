@@ -361,7 +361,11 @@ document.addEventListener('DOMContentLoaded', function () {
         fd.append('name', name);
         fetch(location.href, { method: 'POST', body: fd }).then(r => r.json()).then(function (res) {
                 save.disabled = false;
-                if (!res.ok) { err.textContent = res.message; input.classList.add('invalid'); return; }
+                if (!res.ok) {
+                    err.textContent = res.message;
+                    input.classList.add('invalid');
+                    return;
+                }
                 const opt = addOption(res.name);
                 select.value = opt.value;
                 select.dispatchEvent(new Event('change', { bubbles: true }));

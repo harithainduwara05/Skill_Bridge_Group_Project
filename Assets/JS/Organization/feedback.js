@@ -55,7 +55,12 @@ document.body.appendChild(document.getElementById('fbModal'));
         const visible = Array.from(list.querySelectorAll('.fb-card:not([hidden])'));
         if (visible[firstNew]) visible[firstNew].scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
-    clear.addEventListener('click', () => { search.value = ''; rating.value = 'all'; sort.value = 'latest'; apply(); });
+    clear.addEventListener('click', () => {
+        search.value = '';
+        rating.value = 'all';
+        sort.value = 'latest';
+        apply();
+    });
     apply();
 })();
 
@@ -68,10 +73,21 @@ document.body.appendChild(document.getElementById('fbModal'));
 
     const modal = document.getElementById('fbModal');
     const form  = document.getElementById('fbForm');
-    const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+    const esc = t => {
+        const d = document.createElement('div');
+        d.textContent = t == null ? '' : String(t);
+        return d.innerHTML;
+    };
     const initials = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('');
-    const colorFor = n => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
-    const err = (k, m) => { const e = form.querySelector('[data-err="' + k + '"]'); if (e) e.textContent = m || ''; };
+    const colorFor = n => {
+        let h = 0;
+        for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        return COLORS[h % COLORS.length];
+    };
+    const err = (k, m) => {
+        const e = form.querySelector('[data-err="' + k + '"]');
+        if (e) e.textContent = m || '';
+    };
 
     function open() { modal.classList.add('open'); }
     function close() { modal.classList.remove('open'); }
@@ -138,7 +154,10 @@ document.body.appendChild(document.getElementById('fbModal'));
     const summary = document.getElementById('fbSummary');
     summary.addEventListener('input', () => {
         document.getElementById('fbCount').textContent = summary.value.length;
-        if (summary.value.trim().length >= 20) { err('summary', ''); summary.classList.remove('invalid'); }
+        if (summary.value.trim().length >= 20) {
+            err('summary', '');
+            summary.classList.remove('invalid');
+        }
     });
 
     // improvements chips
@@ -151,7 +170,11 @@ document.body.appendChild(document.getElementById('fbModal'));
             const el = document.createElement('span');
             el.className = 'fb-chip';
             el.innerHTML = esc(c) + ' <button type="button" aria-label="Remove">&times;</button>';
-            el.querySelector('button').addEventListener('click', ev => { ev.stopPropagation(); chips.splice(i, 1); renderChips(); });
+            el.querySelector('button').addEventListener('click', ev => {
+                ev.stopPropagation();
+                chips.splice(i, 1);
+                renderChips();
+            });
             chipBox.insertBefore(el, chipIn);
         });
         document.getElementById('fbImprovements').value = chips.join(', ');
@@ -165,7 +188,10 @@ document.body.appendChild(document.getElementById('fbModal'));
     }
     chipIn.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addChip(chipIn.value); }
-        else if (e.key === 'Backspace' && !chipIn.value && chips.length) { chips.pop(); renderChips(); }
+        else if (e.key === 'Backspace' && !chipIn.value && chips.length) {
+            chips.pop();
+            renderChips();
+        }
     });
     chipIn.addEventListener('blur', () => addChip(chipIn.value));
     chipBox.addEventListener('click', () => chipIn.focus());
@@ -175,9 +201,17 @@ document.body.appendChild(document.getElementById('fbModal'));
     form.addEventListener('submit', e => {
         addChip(chipIn.value);
         let ok = true;
-        if (!projectEl.value) { err('project', 'Please select a project.'); projectEl.classList.add('invalid'); ok = false; }
+        if (!projectEl.value) {
+            err('project', 'Please select a project.');
+            projectEl.classList.add('invalid');
+            ok = false;
+        }
         if (!ratingVal.value) { err('rating', 'Please give an overall rating.'); ok = false; }
-        if (summary.value.trim().length < 20) { err('summary', 'Please write at least 20 characters.'); summary.classList.add('invalid'); ok = false; }
+        if (summary.value.trim().length < 20) {
+            err('summary', 'Please write at least 20 characters.');
+            summary.classList.add('invalid');
+            ok = false;
+        }
         if (!ok) {
             e.preventDefault();
             const first = form.querySelector('.fb-err:not(:empty)');
@@ -223,9 +257,17 @@ document.body.appendChild(document.getElementById('fbModal'));
     const LABELS = { 1: 'Needs Work', 2: 'Fair', 3: 'Good', 4: 'Very Good', 5: 'Exceptional' };
     const COLORS = ['#1e3a5f', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#2563eb', '#475569'];
 
-    const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+    const esc = t => {
+        const d = document.createElement('div');
+        d.textContent = t == null ? '' : String(t);
+        return d.innerHTML;
+    };
     const initials = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('');
-    const colorFor = n => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+    const colorFor = n => {
+        let h = 0;
+        for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        return COLORS[h % COLORS.length];
+    };
     const stars = (v, size) => { let h = ''; for (let i = 1; i <= 5; i++) {
         const icon = v >= i ? 'star' : (v >= i - 0.5 ? 'star_half' : 'star');
         h += `<span class="material-symbols-outlined fb-star ${v >= i - 0.5 ? 'on' : ''}" style="font-size:${size}px;">${icon}</span>`; } return h; };

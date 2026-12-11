@@ -31,6 +31,7 @@ include "../../Includes/actor_layout/actor_header.php";
 
 
 <main class="content">
+    <!-- Page title -->
     <div class="dashboard-header">
         <div>
             <h1>Post New Project</h1>

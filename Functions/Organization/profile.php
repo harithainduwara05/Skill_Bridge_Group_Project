@@ -15,6 +15,7 @@ include "../../Includes/actor_layout/actor_header.php";
 ?>
 
 <main class="content">
+    <!-- Page title -->
     <div class="dashboard-header">
 
         <div>
@@ -209,6 +210,7 @@ include "../../Includes/actor_layout/actor_header.php";
 <!-- Remove Logo confirmation dialog -->
 
 
+<!-- Popup: "Remove logo?" -->
 <div class="rl-overlay" id="removeLogoModal" onclick="closeRemoveLogoModal()">
     <div class="rl-card" role="dialog" aria-modal="true" aria-labelledby="rlTitle" onclick="event.stopPropagation()">
         <div class="rl-icon"><span class="material-symbols-outlined">delete</span></div>

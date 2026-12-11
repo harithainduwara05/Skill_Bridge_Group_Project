@@ -19,6 +19,7 @@ include "../../Includes/actor_layout/actor_header.php";
 
 <main class="content">
 
+    <!-- ===== Proposal list (filters + proposal cards) ===== -->
     <div class="pr-wrap" id="proposalListView">
 
         <!-- =====================================================
@@ -472,6 +473,7 @@ include "../../Includes/actor_layout/actor_header.php";
          STUDENT PROFILE (shown on the same page, no popup)
     ====================================================== -->
 
+    <!-- ===== Student profile (opened from a proposal, same page) ===== -->
     <section class="sp-page" id="studentProfileView" hidden>
 
         <div class="sp-topbar">
@@ -598,6 +600,7 @@ include "../../Includes/actor_layout/actor_header.php";
      ACCEPT MODAL (message is sent to the student)
 ============================================================== -->
 
+<!-- ===== Popup: Accept proposal ===== -->
 <div class="pr-modal-overlay" id="acceptModal">
     <div class="pr-modal rj-modal">
 
@@ -653,6 +656,7 @@ include "../../Includes/actor_layout/actor_header.php";
      REJECT MODAL (reason is sent to the student)
 ============================================================== -->
 
+<!-- ===== Popup: Reject proposal (with a reason) ===== -->
 <div class="pr-modal-overlay" id="rejectModal">
     <div class="pr-modal rj-modal">
 

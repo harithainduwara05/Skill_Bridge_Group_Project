@@ -1,10 +1,10 @@
 /* ============================================
    Organization – shared styles
-   Used by more than one Organization page (buttons, form fields, chip input).
-   Linked on every Organization page from Includes/org_sidebar.php.
-   Loaded after Assets/CSS/dashboard.css.
+   Loaded on every Organization page (Includes/actor_sidebar/org_sidebar.php),
+   after Assets/CSS/index.css and before the page's own CSS file.
    ============================================ */
 
+/* ---- Main button ---- */
 .btn-solid {
     display: inline-flex;
     align-items: center;
@@ -16,32 +16,15 @@
     border-radius: 8px;
     font-size: 13px;
     font-weight: 600;
-    cursor: pointer;
     font-family: 'Inter', sans-serif;
-    transition: all 0.2s ease;
     text-decoration: none;
-}
-
-.btn-solid:hover { background: #16304d; }
-.form-textarea {
-    width: 100%;
-    padding: 10px 12px;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    font-size: 14px;
-    font-family: 'Inter', sans-serif;
-    color: #1a1a2e;
+    cursor: pointer;
     transition: all 0.2s ease;
 }
-.form-textarea:focus {
-    outline: none;
-    border-color: #93c5fd;
-    background: #fff;
-}
+.btn-solid:hover { background: #16304d; }
 
-.form-textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
-
+/* ---- Text area and dropdown (same look) ---- */
+.form-textarea,
 .form-select {
     width: 100%;
     padding: 10px 12px;
@@ -52,6 +35,12 @@
     font-family: 'Inter', sans-serif;
     color: #1a1a2e;
     transition: all 0.2s ease;
+}
+.form-textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+.form-textarea:focus { outline: none; border-color: #93c5fd; background: #fff; }
+
+/* dropdown: own arrow icon on the right */
+.form-select {
     appearance: none;
     background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
     background-repeat: no-repeat;
@@ -59,55 +48,79 @@
     background-size: 16px;
     cursor: pointer;
 }
+.form-select:focus { outline: none; border-color: #93c5fd; background-color: #fff; }
 
-.form-select:focus {
-    outline: none;
-    border-color: #93c5fd;
-    background-color: #fff;
-}
-
-/* Keyword / skill chip input */
+/* ---- Skill / keyword chip input ---- */
 .chip-input-box {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     width: 100%;
+    min-height: 44px;
     padding: 8px 10px;
     background: #f9fafb;
     border: 1px solid #e5e7eb;
     border-radius: 8px;
-    min-height: 44px;
 }
-
-.chip-input-box:focus-within {
-    border-color: #93c5fd;
-    background: #fff;
-}
-
-.chip .chip-remove {
-    cursor: pointer;
-    font-size: 14px;
-    line-height: 1;
-    color: #60a5fa;
-    background: none;
-    border: none;
-    padding: 0;
-}
-
-.chip .chip-remove:hover { color: #1e40af; }
-
+.chip-input-box:focus-within { border-color: #93c5fd; background: #fff; }
 .chip-input-box input {
     flex: 1;
     min-width: 120px;
+    padding: 4px 2px;
     border: none;
     background: transparent;
     outline: none;
     font-size: 14px;
     font-family: 'Inter', sans-serif;
     color: #1a1a2e;
-    padding: 4px 2px;
 }
+.chip .chip-remove { padding: 0; border: none; background: none; font-size: 14px; line-height: 1; color: #60a5fa; cursor: pointer; }
+.chip .chip-remove:hover { color: #1e40af; }
 
-/* unread notifications number in the sidebar (Includes/org_sidebar.php) */
-.sidebar nav a .org-nav-unread { margin-left: auto; min-width: 20px; padding: 2px 7px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; line-height: 1.4; text-align: center; }
+/* ---- Required mark, hints and error messages (Post / Edit Project, Profile, Feedback, Proposals) ---- */
+.req { color: #dc2626; font-weight: 700; margin-left: 2px; }
+.form-hint { font-size: 11px; color: #9ca3af; margin-top: 6px; }
+.field-error { font-size: 12px; color: #dc2626; margin-top: 6px; }
+.field-error:empty { display: none; }
+/* red border on a field whose error box has a message */
+.form-group:has(.field-error:not(:empty)) .form-input,
+.form-group:has(.field-error:not(:empty)) .form-select,
+.form-group:has(.field-error:not(:empty)) .form-textarea,
+.form-group:has(.field-error:not(:empty)) .chip-input-box { border-color: #f87171; background: #fff; }
+
+/* ---- Project status badges (Dashboard, Manage Projects) ----
+   The base .badge-status is in Assets/CSS/index.css. Each status has its own soft colour.
+   Closed is not saved: a Published project whose Application Deadline has passed (orgShownStatus). */
+.badge-status.reviewing  { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.badge-status.published,
+.badge-status.accepted   { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+.badge-status.inprogress { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+.badge-status.hold       { background: #fefce8; color: #a16207; border: 1px solid #fde68a; }
+.badge-status.rejected   { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.badge-status.completed  { background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; }
+.badge-status.draft      { background: #f8fafc; color: #64748b; border: 1px dashed #cbd5e1; }
+.badge-status.closed     { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+/* small dot before the text (Closed shows a lock icon instead) */
+.badge-status.published::before,
+.badge-status.accepted::before,
+.badge-status.inprogress::before,
+.badge-status.hold::before,
+.badge-status.rejected::before,
+.badge-status.completed::before,
+.badge-status.draft::before { content: '●'; font-size: 8px; }
+.badge-status.closed::before { content: 'lock'; font-family: 'Material Symbols Outlined'; font-size: 13px; font-weight: 400; line-height: 1; }
+
+/* ---- Unread notifications number in the sidebar ---- */
+.sidebar nav a .org-nav-unread {
+    margin-left: auto;
+    min-width: 20px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: center;
+}

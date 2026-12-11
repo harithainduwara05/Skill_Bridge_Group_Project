@@ -13,7 +13,10 @@ const RP = ORG_DATA.RP;
     // new report type -> start fresh with that type's own filters and columns
     form.querySelectorAll('input[name="type"]').forEach(r => r.addEventListener('change', () => {
         const p = new URLSearchParams({ type: r.value, period: form.period.value });
-        if (form.period.value === 'custom') { p.set('from', form.from.value); p.set('to', form.to.value); }
+        if (form.period.value === 'custom') {
+            p.set('from', form.from.value);
+            p.set('to', form.to.value);
+        }
         location.href = 'reports.php?' + p.toString();
     }));
 
@@ -281,7 +284,10 @@ function rpDrawAll() {
 }
 rpDrawAll();
 let rpResizeTimer;
-window.addEventListener('resize', () => { clearTimeout(rpResizeTimer); rpResizeTimer = setTimeout(rpDrawAll, 150); });
+window.addEventListener('resize', () => {
+    clearTimeout(rpResizeTimer);
+    rpResizeTimer = setTimeout(rpDrawAll, 150);
+});
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(rpDrawAll);
 
 /* =================================================================

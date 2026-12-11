@@ -58,8 +58,14 @@ function notifTimeAgo($datetime, $diff) {
     if ($ts === false) return '';
     $diff = max(0, (int)$diff);
     if ($diff < 60)     return 'Just now';
-    if ($diff < 3600)   { $n = (int)floor($diff / 60);    return $n . ($n === 1 ? ' min ago'  : ' mins ago'); }
-    if ($diff < 86400)  { $n = (int)floor($diff / 3600);  return $n . ($n === 1 ? ' hour ago' : ' hours ago'); }
+    if ($diff < 3600)   {
+        $n = (int)floor($diff / 60);
+        return $n . ($n === 1 ? ' min ago'  : ' mins ago');
+    }
+    if ($diff < 86400)  {
+        $n = (int)floor($diff / 3600);
+        return $n . ($n === 1 ? ' hour ago' : ' hours ago');
+    }
     if ($diff < 172800) return 'Yesterday';
     if ($diff < 604800) return floor($diff / 86400) . ' days ago';
     return date('M d, Y', $ts);

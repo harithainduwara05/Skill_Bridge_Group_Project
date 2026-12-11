@@ -18,6 +18,7 @@ include "../../Includes/actor_layout/actor_header.php";
 
 <main class="content">
 
+    <!-- Page title + Mark All as Read / Clear All -->
     <div class="nc-head">
         <div>
             <h1>Notification Center</h1>
@@ -29,12 +30,14 @@ include "../../Includes/actor_layout/actor_header.php";
         </div>
     </div>
 
+    <!-- Tabs: All / Unread / Archived -->
     <div class="nc-tabs" role="tablist">
         <button type="button" class="nc-tab active" data-tab="all">All</button>
         <button type="button" class="nc-tab" data-tab="unread">Unread</button>
         <button type="button" class="nc-tab" data-tab="archived">Archived</button>
     </div>
 
+    <!-- The notification cards are added here by notifications.js -->
     <div class="nc-list" id="ncList"></div>
     <div class="nc-empty" id="ncEmpty" hidden>
         <span class="material-symbols-outlined">notifications_off</span>

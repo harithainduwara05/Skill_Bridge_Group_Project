@@ -16,6 +16,7 @@ include "../../Includes/actor_layout/actor_header.php";
 <main class="content">
 <div class="rp-wrap">
 
+    <!-- Page title + Download PDF / CSV buttons -->
     <div class="rp-head">
         <div>
             <h2>Reports &amp; Analytics</h2>
@@ -46,6 +47,7 @@ include "../../Includes/actor_layout/actor_header.php";
         </div>
 
 
+    <!-- Report builder (choose type, period, filters) and the report preview -->
     <div class="rp-layout">
 
         <!-- ===================== REPORT BUILDER ===================== -->
