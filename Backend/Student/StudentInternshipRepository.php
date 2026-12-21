@@ -333,6 +333,21 @@ final class StudentInternshipRepository
         return array_map(static fn($r) => (int) $r['internship_id'], $rows);
     }
 
+    private function validateRequiredText(string $value, string $label, int $minLen, int $maxLen): string
+    {
+        $trimmed = trim($value);
+        if ($trimmed === '') {
+            throw new InvalidArgumentException("{$label} is required.");
+        }
+        if (mb_strlen($trimmed) < $minLen || mb_strlen($trimmed) > $maxLen) {
+            throw new InvalidArgumentException("{$label} must be between {$minLen} and {$maxLen} characters.");
+        }
+        if (!preg_match('/[\p{L}]/u', $trimmed)) {
+            throw new InvalidArgumentException("{$label} cannot contain only numbers or symbols.");
+        }
+        return $trimmed;
+    }
+
     public function submitApplication(string $email, int $internshipId, array $data): void
     {
         $internship = $this->findInternship($internshipId);
@@ -346,60 +361,73 @@ final class StudentInternshipRepository
             throw new InvalidArgumentException('You have already submitted an application for this internship.');
         }
 
-        $title = trim((string) ($data['application_title'] ?? ''));
-        $coverNote = trim((string) ($data['cover_note'] ?? ''));
-        $experience = trim((string) ($data['relevant_experience'] ?? ''));
-        $rationale = trim((string) ($data['selection_rationale'] ?? ''));
+        $title = $this->validateRequiredText((string) ($data['application_title'] ?? ''), 'Application title', 3, 255);
+        $coverNote = $this->validateRequiredText((string) ($data['cover_note'] ?? ''), 'Cover note', 15, 3000);
+        $experience = $this->validateRequiredText((string) ($data['relevant_experience'] ?? ''), 'Relevant experience', 10, 3000);
+        $rationale = $this->validateRequiredText((string) ($data['selection_rationale'] ?? ''), 'Selection rationale', 10, 3000);
         $resumeFile = $data['resume_file'] ?? null;
 
-        if ($title === '' || $coverNote === '' || $experience === '' || $rationale === '') {
-            throw new InvalidArgumentException('Please complete all required application fields.');
-        }
-
-        $stmt = $this->db->prepare(
-            "INSERT INTO internship_applications
-                (Email, internship_id, application_title, cover_note, relevant_experience, selection_rationale, resume_file, status, applied_date)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending', CURDATE())"
-        );
-        if (!$stmt) {
-            throw new RuntimeException('Unable to prepare application submission.');
-        }
-
-        $stmt->bind_param(
-            'sisssss',
-            $email,
-            $internshipId,
-            $title,
-            $coverNote,
-            $experience,
-            $rationale,
-            $resumeFile
-        );
-        $stmt->execute();
-        $stmt->close();
-
-        // Notify student & company if notifications table exists
-        if ($this->hasTable('notifications')) {
-            $posTitle = (string) ($internship['title'] ?? 'Internship');
-            $compName = (string) ($internship['company_name'] ?? 'Company');
-            $stuMsg = "Your application for {$posTitle} at {$compName} has been submitted.";
-            $n1 = $this->db->prepare("INSERT INTO notifications (Email, title, message, type, status, created_at) VALUES (?, 'Application Submitted', ?, 'application', 'Unread', NOW())");
-            if ($n1) {
-                $n1->bind_param('ss', $email, $stuMsg);
-                $n1->execute();
-                $n1->close();
+        $this->db->begin_transaction();
+        try {
+            if ($this->hasApplied($email, $internshipId)) {
+                throw new InvalidArgumentException('You have already submitted an application for this internship.');
             }
 
-            $compEmail = trim((string) ($internship['company_email'] ?? ''));
-            if ($compEmail !== '') {
-                $compMsg = "{$email} applied for {$posTitle}.";
-                $n2 = $this->db->prepare("INSERT INTO notifications (Email, title, message, type, status, created_at) VALUES (?, 'New Internship Application', ?, 'candidate', 'Unread', NOW())");
-                if ($n2) {
-                    $n2->bind_param('ss', $compEmail, $compMsg);
-                    $n2->execute();
-                    $n2->close();
+            $stmt = $this->db->prepare(
+                "INSERT INTO internship_applications
+                    (Email, internship_id, application_title, cover_note, relevant_experience, selection_rationale, resume_file, status, applied_date)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending', CURDATE())"
+            );
+            if (!$stmt) {
+                throw new RuntimeException('Unable to prepare application submission.');
+            }
+
+            $stmt->bind_param(
+                'sisssss',
+                $email,
+                $internshipId,
+                $title,
+                $coverNote,
+                $experience,
+                $rationale,
+                $resumeFile
+            );
+            $stmt->execute();
+            $stmt->close();
+
+            if ($this->hasTable('notifications')) {
+                $posTitle = (string) ($internship['title'] ?? 'Internship');
+                $compName = (string) ($internship['company_name'] ?? 'Company');
+                $stuMsg = "Your application for {$posTitle} at {$compName} has been submitted.";
+                $n1 = $this->db->prepare("INSERT INTO notifications (Email, title, message, type, status, created_at) VALUES (?, 'Application Submitted', ?, 'application', 'Unread', NOW())");
+                if ($n1) {
+                    $n1->bind_param('ss', $email, $stuMsg);
+                    $n1->execute();
+                    $n1->close();
+                }
+
+                $compEmail = trim((string) ($internship['company_email'] ?? ''));
+                if ($compEmail !== '') {
+                    $compMsg = "{$email} applied for {$posTitle}.";
+                    $n2 = $this->db->prepare("INSERT INTO notifications (Email, title, message, type, status, created_at) VALUES (?, 'New Internship Application', ?, 'candidate', 'Unread', NOW())");
+                    if ($n2) {
+                        $n2->bind_param('ss', $compEmail, $compMsg);
+                        $n2->execute();
+                        $n2->close();
+                    }
                 }
             }
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            if (is_string($resumeFile) && $resumeFile !== '') {
+                $diskPath = dirname(__DIR__, 2) . '/' . ltrim(str_replace('\\', '/', $resumeFile), '/');
+                if (is_file($diskPath)) {
+                    @unlink($diskPath);
+                }
+            }
+            throw $e;
         }
     }
 }
