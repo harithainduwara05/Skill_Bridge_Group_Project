@@ -489,7 +489,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
         <?php endif; ?>
     </section>
 
-    <!-- REVIEWS & FEEDBACK SECTION -->
+    <!-- SECTION -->
     <section class="portfolio-section">
         <div class="section-header-with-meta">
             <div class="section-title" style="margin-bottom:0;"><h2>Reviews & Feedback</h2></div>
