@@ -101,11 +101,11 @@ try {
                 $statusKey = 'accepted';
                 $statusLabel = 'Accepted';
                 $stats['accepted']++;
-            } elseif (in_array($stLower, ['rejected', 'disqualified'], true)) {
+            } elseif (in_array($stLower, ['rejected', 'disqualified', 'declined'], true)) {
                 $statusKey = 'rejected';
                 $statusLabel = 'Rejected';
                 $stats['rejected']++;
-            } elseif (in_array($stLower, ['under review', 'under_review', 'review'], true)) {
+            } elseif (in_array($stLower, ['under review', 'under_review', 'review', 'shortlisted', 'interview'], true)) {
                 $statusKey = 'under_review';
                 $statusLabel = 'Under Review';
                 $stats['under_review']++;
@@ -148,8 +148,32 @@ function trackInitials(string $name): string
     return $initials !== '' ? mb_substr($initials, 0, 2) : 'IN';
 }
 
+function trackResumeUrl(?string $raw): array
+{
+    $clean = trim((string) ($raw ?? ''));
+    if ($clean === '') {
+        return ['', ''];
+    }
+    if (preg_match('#^https?://#i', $clean)) {
+        return [$clean, basename(parse_url($clean, PHP_URL_PATH) ?: 'resume')];
+    }
+    $base = basename(str_replace('\\', '/', $clean));
+    if ($base === '' || $base === '.' || $base === '..') {
+        return ['', ''];
+    }
+    if (str_contains(ltrim(str_replace('\\', '/', $clean), '/'), 'Assets/Uploads/')) {
+        $rel = ltrim(str_replace('\\', '/', $clean), '/');
+        if (str_contains($rel, '..')) {
+            return ['', ''];
+        }
+        return ['../../' . $rel, $base];
+    }
+    return ['../../Assets/Uploads/resumes/' . rawurlencode($base), $base];
+}
+
 $pageTitle = 'Application Tracking | SkillBridge';
-$cssVer = is_file(__DIR__ . '/../../Assets/CSS/Student/applications.css') ? (string) filemtime(__DIR__ . '/../../Assets/CSS/Student/applications.css') : '1';
+$cssPath = __DIR__ . '/../../Assets/CSS/Student/applications.css';
+$cssVer = is_file($cssPath) ? (string) filemtime($cssPath) : '1';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/dashboard.css">'
     . '<link rel="stylesheet" href="../../Assets/CSS/Student/applications.css?v=' . $cssVer . '">'
     . '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">';
@@ -259,16 +283,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                             $appTitleText = trim((string) ($app['application_title'] ?? ''));
                             $displayPositionTitle = $appTitleText !== '' ? $appTitleText : $typeLabel;
 
-                            $resumeRel = trim((string) ($app['resume_file'] ?? ''));
-                            $resumeUrl = '';
-                            if ($resumeRel !== '') {
-                                $cleanResume = ltrim(str_replace('\\', '/', $resumeRel), '/');
-                                if (str_starts_with($cleanResume, 'http://') || str_starts_with($cleanResume, 'https://')) {
-                                    $resumeUrl = $cleanResume;
-                                } else {
-                                    $resumeUrl = '../../' . $cleanResume;
-                                }
-                            }
+                            [$resumeUrl, $resumeName] = trackResumeUrl($app['resume_file'] ?? '');
 
                             $detailPayload = [
                                 'position'            => (string) ($app['position'] ?? ''),
@@ -282,7 +297,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                                 'cover_note'          => (string) ($app['cover_note'] ?? ''),
                                 'relevant_experience' => (string) ($app['relevant_experience'] ?? ''),
                                 'selection_rationale' => (string) ($app['selection_rationale'] ?? ''),
-                                'resume_name'         => $resumeRel !== '' ? basename($resumeRel) : '',
+                                'resume_name'         => $resumeName,
                                 'resume_url'          => $resumeUrl,
                                 'internship_url'      => 'view_internship.php?id=' . (int) $app['internship_id'],
                                 'interview_date'      => (string) ($app['interview_date'] ?? ''),
@@ -369,7 +384,6 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                 <p id="appModalRationale">-</p>
             </div>
 
-            <!-- Always visible section showing submitted CV / document status -->
             <div class="app-detail-block" id="appModalResumeBox">
                 <label>Submitted CV / Document</label>
                 <div class="app-resume-row" id="appModalResumeAttached">
@@ -378,10 +392,10 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                         <span id="appModalResumeName">resume.pdf</span>
                     </div>
                     <div class="app-resume-actions">
-                        <a id="appModalResumeViewLink" href="#" target="_blank" rel="noopener" class="app-view-btn">
+                        <a id="appModalResumeViewLink" href="#" target="_blank" rel="noopener noreferrer" class="app-view-btn">
                             <i class="fa-regular fa-eye"></i> View CV
                         </a>
-                        <a id="appModalResumeDownloadLink" href="#" target="_blank" rel="noopener" download class="app-download-btn">
+                        <a id="appModalResumeDownloadLink" href="#" target="_blank" rel="noopener noreferrer" download class="app-download-btn">
                             <i class="fa-solid fa-download"></i> Download
                         </a>
                     </div>
@@ -421,6 +435,17 @@ document.addEventListener("DOMContentLoaded", function () {
         if (modal) modal.hidden = true;
     }
 
+    function safeHttpUrl(raw) {
+        const val = String(raw || "").trim();
+        if (!val) return "";
+        try {
+            const u = new URL(val, window.location.href);
+            return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "";
+        } catch (e) {
+            return "";
+        }
+    }
+
     document.querySelectorAll(".view-app-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
             let data = {};
@@ -452,10 +477,11 @@ document.addEventListener("DOMContentLoaded", function () {
             const resumeDownloadLink = document.getElementById("appModalResumeDownloadLink");
             const resumeName = document.getElementById("appModalResumeName");
 
-            if (data.resume_url) {
+            const safeResume = safeHttpUrl(data.resume_url);
+            if (safeResume) {
                 resumeName.textContent = data.resume_name || "Submitted CV";
-                resumeViewLink.href = data.resume_url;
-                resumeDownloadLink.href = data.resume_url;
+                resumeViewLink.href = safeResume;
+                resumeDownloadLink.href = safeResume;
                 resumeAttached.hidden = false;
                 resumeEmpty.hidden = true;
             } else {
@@ -464,15 +490,23 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             const intBox = document.getElementById("appModalInterviewBox");
-            if (data.interview_date || data.interview_link || data.interview_notes) {
+            const safeInterviewUrl = safeHttpUrl(data.interview_link);
+            if (data.interview_date || safeInterviewUrl || data.interview_notes) {
                 document.getElementById("appModalInterviewSchedule").textContent =
                     "Schedule: " + (data.interview_date || "TBA") +
                     (data.interview_time ? " (" + data.interview_time + ")" : "") +
                     (data.interview_type ? " — " + data.interview_type : "");
 
                 const linkEl = document.getElementById("appModalInterviewLink");
-                if (data.interview_link) {
-                    linkEl.innerHTML = 'Meeting / Link: <a href="' + encodeURI(data.interview_link) + '" target="_blank" rel="noopener">' + data.interview_link + '</a>';
+                linkEl.replaceChildren();
+                if (safeInterviewUrl) {
+                    linkEl.append("Meeting / Link: ");
+                    const a = document.createElement("a");
+                    a.href = safeInterviewUrl;
+                    a.target = "_blank";
+                    a.rel = "noopener noreferrer";
+                    a.textContent = data.interview_link;
+                    linkEl.appendChild(a);
                     linkEl.hidden = false;
                 } else {
                     linkEl.hidden = true;

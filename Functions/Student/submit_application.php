@@ -8,7 +8,7 @@ require_once __DIR__ . '/check_student_access.php';
 
 require_role('student');
 $user = current_user();
-$email = (string) ($user['Email'] ?? $user['email'] ?? '');
+$email = trim((string) ($user['Email'] ?? $user['email'] ?? ''));
 if ($email === '') {
     http_response_code(403);
     exit('Student email not found in session.');
@@ -37,6 +37,23 @@ if (!$internship) {
     exit('Internship not found.');
 }
 
+function appRequireText(string $value, string $label, int $min, int $max): string
+{
+    $v = trim($value);
+    if (mb_strlen($v) < $min || mb_strlen($v) > $max) {
+        throw new InvalidArgumentException("{$label} must be between {$min} and {$max} characters.");
+    }
+    if (!preg_match('/[[:alpha:]]/u', $v)) {
+        throw new InvalidArgumentException("{$label} must include letters.");
+    }
+    return $v;
+}
+
+function appEsc(?string $v): string
+{
+    return htmlspecialchars($v ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
 $errorMsg = null;
 $formData = [
     'application_title'   => (string) ($internship['title'] ?? '') . ' Application',
@@ -56,13 +73,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         exit('Invalid security token.');
     }
 
-    $formData['application_title']   = trim((string) ($_POST['application_title'] ?? ''));
-    $formData['cover_note']          = trim((string) ($_POST['cover_note'] ?? ''));
-    $formData['relevant_experience'] = trim((string) ($_POST['relevant_experience'] ?? ''));
-    $formData['selection_rationale'] = trim((string) ($_POST['selection_rationale'] ?? ''));
-
     $uploadedPath = null;
     try {
+        $formData['application_title']   = appRequireText((string) ($_POST['application_title'] ?? ''), 'Application title', 3, 255);
+        $formData['cover_note']          = appRequireText((string) ($_POST['cover_note'] ?? ''), 'Cover note', 15, 3000);
+        $formData['relevant_experience'] = appRequireText((string) ($_POST['relevant_experience'] ?? ''), 'Relevant experience', 10, 3000);
+        $formData['selection_rationale'] = appRequireText((string) ($_POST['selection_rationale'] ?? ''), 'Selection rationale', 10, 3000);
+
         if (!isset($_FILES['resume_file']) || (int) ($_FILES['resume_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             throw new InvalidArgumentException('Please attach your Resume / CV (PDF, DOC, or DOCX) before submitting your internship application.');
         }
@@ -77,37 +94,44 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ((int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
             throw new InvalidArgumentException('Resume file must be 10MB or smaller.');
         }
+
         $ext = strtolower((string) pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
-        if (!in_array($ext, ['pdf', 'doc', 'docx'], true)) {
+        $allowedExts = ['pdf', 'doc', 'docx'];
+        if (!in_array($ext, $allowedExts, true)) {
             throw new InvalidArgumentException('Resume must be a PDF, DOC, or DOCX file.');
+        }
+
+        $tmpName = (string) ($file['tmp_name'] ?? '');
+        if ($tmpName === '' || !is_uploaded_file($tmpName)) {
+            throw new InvalidArgumentException('Invalid resume upload.');
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($tmpName);
+        $allowedMimes = [
+            'application/pdf',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/octet-stream',
+        ];
+        if (!is_string($mime) || !in_array($mime, $allowedMimes, true)) {
+            throw new InvalidArgumentException('Invalid resume file type.');
         }
 
         $projectRoot = dirname(__DIR__, 2);
         $uploadsBase = $projectRoot . DIRECTORY_SEPARATOR . 'Assets' . DIRECTORY_SEPARATOR . 'Uploads';
         $uploadDir = $uploadsBase . DIRECTORY_SEPARATOR . 'internship_resumes';
 
-        if (!is_dir($uploadsBase)) {
-            @mkdir($uploadsBase, 0777, true);
-        }
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0777, true);
-        }
-        clearstatcache(true, $uploadDir);
-
-        if (!is_dir($uploadDir)) {
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
             throw new RuntimeException('Unable to create resume upload directory. Check permissions on Assets/Uploads.');
         }
         if (!is_writable($uploadDir)) {
-            @chmod($uploadDir, 0777);
-            clearstatcache(true, $uploadDir);
-            if (!is_writable($uploadDir)) {
-                throw new RuntimeException('Resume upload directory is not writable by the web server.');
-            }
+            throw new RuntimeException('Resume upload directory is not writable by the web server.');
         }
 
         $storedName = 'resume_' . (int) $id . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
         $targetFile = $uploadDir . DIRECTORY_SEPARATOR . $storedName;
-        if (!move_uploaded_file((string) $file['tmp_name'], $targetFile)) {
+        if (!move_uploaded_file($tmpName, $targetFile)) {
             throw new RuntimeException('Failed to store uploaded resume.');
         }
         $uploadedPath = 'Assets/Uploads/internship_resumes/' . $storedName;
@@ -116,22 +140,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         header('Location: applications.php?applied=1', true, 303);
         exit;
     } catch (Throwable $e) {
-        if ($uploadedPath && is_file(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $uploadedPath))) {
-            @unlink(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $uploadedPath));
+        if ($uploadedPath) {
+            $diskPath = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $uploadedPath);
+            if (is_file($diskPath)) {
+                @unlink($diskPath);
+            }
         }
         error_log('Submit internship application error: ' . $e->getMessage());
         $errorMsg = $e->getMessage();
     }
 }
 
-function appEsc(?string $v): string
-{
-    return htmlspecialchars($v ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-}
-
+$cssPath = __DIR__ . '/../../Assets/CSS/Student/submit_application.css';
+$cssVer = is_file($cssPath) ? (string) filemtime($cssPath) : '1';
 $pageTitle = 'Submit Application | SkillBridge';
 $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/dashboard.css">'
-    . '<link rel="stylesheet" href="../../Assets/CSS/Student/submit_application.css">'
+    . '<link rel="stylesheet" href="../../Assets/CSS/Student/submit_application.css?v=' . $cssVer . '">'
     . '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">';
 
 include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
@@ -167,27 +191,27 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                 <h2><i class="fa-solid fa-user"></i> Personal Introduction</h2>
 
                 <label for="application_title">Application Title *</label>
-                <input id="application_title" name="application_title" type="text" value="<?= appEsc($formData['application_title']) ?>" required>
+                <input id="application_title" name="application_title" type="text" maxlength="255" value="<?= appEsc($formData['application_title']) ?>" required>
 
                 <label for="cover_note">Introduction / Cover Note *</label>
-                <textarea id="cover_note" name="cover_note" rows="5" placeholder="Introduce yourself and explain why you are interested in this internship." required><?= appEsc($formData['cover_note']) ?></textarea>
+                <textarea id="cover_note" name="cover_note" rows="5" maxlength="3000" placeholder="Introduce yourself and explain why you are interested in this internship." required><?= appEsc($formData['cover_note']) ?></textarea>
             </section>
 
             <section class="application-card">
                 <h2><i class="fa-solid fa-briefcase"></i> Professional Information</h2>
 
                 <label for="relevant_experience">Relevant Experience *</label>
-                <textarea id="relevant_experience" name="relevant_experience" rows="5" placeholder="Describe your previous projects, experience, or prior experience." required><?= appEsc($formData['relevant_experience']) ?></textarea>
+                <textarea id="relevant_experience" name="relevant_experience" rows="5" maxlength="3000" placeholder="Describe your previous projects, internships, or coursework." required><?= appEsc($formData['relevant_experience']) ?></textarea>
 
                 <label for="selection_rationale">Why should we select you? *</label>
-                <textarea id="selection_rationale" name="selection_rationale" rows="5" placeholder="Explain your strengths and what you will bring to the team." required><?= appEsc($formData['selection_rationale']) ?></textarea>
+                <textarea id="selection_rationale" name="selection_rationale" rows="5" maxlength="3000" placeholder="Explain your strengths and what you will bring to the team." required><?= appEsc($formData['selection_rationale']) ?></textarea>
             </section>
 
             <section class="application-card">
                 <h2><i class="fa-solid fa-code"></i> Required Skills</h2>
                 <div class="skill-tags">
                     <?php foreach ($internship['skills'] ?? [] as $skill): ?>
-                        <span><?= appEsc($skill) ?></span>
+                        <span><?= appEsc((string) $skill) ?></span>
                     <?php endforeach; ?>
                     <?php if (empty($internship['skills'])): ?>
                         <span><?= appEsc((string) ($internship['industry_name'] ?? 'General')) ?></span>

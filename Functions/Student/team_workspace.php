@@ -10,27 +10,58 @@ require_once __DIR__ . '/team_bootstrap.php';
 |   The organization approves tasks (Done) and asks for the final report; then the team leader sends it.
 */
 
+$workspaceEmail = trim((string) ($user['Email'] ?? $user['email'] ?? ''));
+if ($workspaceEmail === '') {
+    http_response_code(403);
+    exit('Student email not found in session.');
+}
+
+// Enforce membership and completed-project lock on mutating POST/AJAX requests
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $reqTeamId = (int) ($_POST['team_id'] ?? $_POST['id'] ?? $_GET['id'] ?? 0);
+    $reqAction = strtolower(trim((string) ($_POST['action'] ?? '')));
+    $readOnlyActions = ['load', 'view_report'];
+
+    if ($reqTeamId > 0 && !in_array($reqAction, $readOnlyActions, true)) {
+        $checkTeam = $teamRepository->team($workspaceEmail, $reqTeamId);
+        if (!$checkTeam) {
+            http_response_code(403);
+            exit('You are not a member of this team.');
+        }
+
+        $checkReport = function_exists('twReport') ? twReport($conn, $reqTeamId) : [];
+        $teamCompleted = strtolower((string) ($checkTeam['status'] ?? '')) === 'completed'
+            || strtolower((string) ($checkReport['status'] ?? '')) === 'accepted';
+        if ($teamCompleted) {
+            http_response_code(409);
+            exit('Project is completed. Workspace changes are locked.');
+        }
+    }
+}
+
 // AJAX actions (load, send_message, move_task, task_detail, upload_file, delete_file, submit_report)
 twHandleRequest($conn, $user);
 
 $id = (int) ($_GET['id'] ?? $_GET['team_id'] ?? 0);
-$team = $id > 0 ? $teamRepository->team($email, $id) : null;
+$team = $id > 0 ? $teamRepository->team($workspaceEmail, $id) : null;
 if (!$team) {
     http_response_code(404);
     exit('Team not found or you are not a member.');
 }
-$members = $teamRepository->members($email, $id);
+$members = $teamRepository->members($workspaceEmail, $id);
 $isLeader = !empty($team['is_leader']);
-$isCompleted = strtolower((string) $team['status']) === 'completed';
+$report = function_exists('twReport') ? twReport($conn, $id) : [];
+$isCompleted = strtolower((string) ($team['status'] ?? '')) === 'completed'
+    || strtolower((string) ($report['status'] ?? '')) === 'accepted';
 
 // data for Assets/JS/Student/team_workspace.js (the same shape the organization's workspace uses)
 $wsData = [
     'id'         => $id,
     'name'       => $team['name'],
     'project'    => $team['project_title'],
-    'status'     => strtolower((string) $team['status']),
+    'status'     => $isCompleted ? 'completed' : strtolower((string) $team['status']),
     'deadline'   => (string) ($team['deadline'] ?? ''),
-    'me'         => strtolower($email),
+    'me'         => strtolower($workspaceEmail),
     'isLeader'   => $isLeader,
     'leaderName' => $team['leader_name'],
     'members'    => array_map(fn($m) => [
@@ -41,11 +72,14 @@ $wsData = [
     'tasks'      => twTasks($conn, $id),
 ];
 
+$orgCss = __DIR__ . '/../../Assets/CSS/Organization/teams.css';
+$stuCss = __DIR__ . '/../../Assets/CSS/Student/team_workspace.css';
+$stuJs  = __DIR__ . '/../../Assets/JS/Student/team_workspace.js';
+
 $pageTitle = 'Team Workspace | SkillBridge';
-// the workspace look is shared with the organization (Assets/CSS/Organization/teams.css: tw-* / tm-* classes)
-$extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Organization/teams.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Organization/teams.css') . '">'
-           . '<link rel="stylesheet" href="../../Assets/CSS/flash-toast.css">'   // the small messages after an action
-           . '<link rel="stylesheet" href="../../Assets/CSS/Student/team_workspace.css?v=' . filemtime(__DIR__ . '/../../Assets/CSS/Student/team_workspace.css') . '">';
+$extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Organization/teams.css?v=' . (is_file($orgCss) ? filemtime($orgCss) : time()) . '">'
+           . '<link rel="stylesheet" href="../../Assets/CSS/flash-toast.css">'
+           . '<link rel="stylesheet" href="../../Assets/CSS/Student/team_workspace.css?v=' . (is_file($stuCss) ? filemtime($stuCss) : time()) . '">';
 include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
 include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 ?>
@@ -71,7 +105,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                 </div>
             </div>
             <div class="tw-progress-card">
-                <div class="tw-pc-row"><span>Overall Progress</span><strong id="twPct">0%</strong></div>
+                <div class="tw-pc-row"><span>Overall Progress</span><strong id="twPct"><?= $isCompleted ? '100%' : '0%' ?></strong></div>
                 <div class="tw-pc-bar"><span id="twBar"></span></div>
                 <div class="tw-pc-row small"><span id="twDone"></span><span id="twPending"></span></div>
             </div>
@@ -126,8 +160,6 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                     <div class="tw-rep-card" id="twRepCard">
                         <div id="twReport"></div>
                         <?php if (!$isCompleted): ?>
-                            <!-- the leader sends the report here; locked until the organization asks for it
-                                 (the members see it too, always locked: only the leader sends it) -->
                             <form class="tw-rep-form" id="twRepForm" novalidate hidden>
                                 <div class="tw-rep-lock" id="twRepLock"><span class="material-symbols-outlined">lock</span><span id="twRepLockText"></span></div>
                                 <div class="tw-rep-grid">
@@ -174,7 +206,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
     </section>
 </main>
 
-<!-- Task details: the task, what was sent for review, attachments and history -->
+<!-- Task details -->
 <div class="tm-overlay" id="twDetailModal">
     <div class="tm-modal" role="dialog" aria-modal="true" style="width:min(560px,100%);">
         <div class="tm-modal-head">
@@ -187,7 +219,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
     </div>
 </div>
 
-<!-- Send for Review: what was done + an optional link + optional files -->
+<!-- Send for Review -->
 <div class="tm-overlay" id="twReviewModal">
     <form class="tm-modal" id="twReviewForm" style="width:min(480px,100%);" novalidate>
         <div class="tm-modal-head">
@@ -240,5 +272,5 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 <script>
     const WS_DATA = <?= json_encode($wsData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 </script>
-<script src="../../Assets/JS/Student/team_workspace.js?v=<?= filemtime(__DIR__ . '/../../Assets/JS/Student/team_workspace.js') ?>"></script>
+<script src="../../Assets/JS/Student/team_workspace.js?v=<?= is_file($stuJs) ? filemtime($stuJs) : time() ?>"></script>
 <?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>

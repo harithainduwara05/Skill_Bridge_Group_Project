@@ -537,6 +537,27 @@ gap:15px;
     padding-bottom:20px;
 }
 
+.rec-empty {
+    margin-top: 8px;
+    padding: 16px;
+    border: 1px dashed #d0d5dd;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.rec-empty p {
+    margin: 0 0 12px;
+    color: #475467;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.rec-empty .apply-btn {
+    display: inline-block;
+    width: auto;
+    padding: 10px 16px;
+}
+
 .intern-card{
     border:1px solid #ddd;
     box-shadow:0 5px 20px rgba(0,0,0,.06);

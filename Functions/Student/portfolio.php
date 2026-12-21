@@ -23,15 +23,33 @@ if (empty($_SESSION['student_portfolio_csrf'])) {
 
 $csrf = $_SESSION['student_portfolio_csrf'];
 
-function portfolioJson(array $data): string {
-    return json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+function portfolioJson(array $data): string
+{
+    return json_encode(
+        $data,
+        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR
+    );
 }
 
-function portfolioEsc(?string $value): string {
+function portfolioEsc(?string $value): string
+{
     return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/** 
+function portfolioRelPath(?string $path): string
+{
+    $clean = trim((string) ($path ?? ''));
+    if ($clean === '') {
+        return '';
+    }
+    $clean = ltrim(str_replace('\\', '/', $clean), '/');
+    if (str_contains($clean, '..')) {
+        return '';
+    }
+    return $clean;
+}
+
+/**
  * Save a validated certificate or project upload and return its relative storage path.
  */
 function portfolioUpload(string $field, string $type): ?string
@@ -56,7 +74,7 @@ function portfolioUpload(string $field, string $type): ?string
         UPLOAD_ERR_PARTIAL    => 'The file was only partially uploaded. Please try again.',
         UPLOAD_ERR_NO_TMP_DIR => 'The server upload temporary directory is missing.',
         UPLOAD_ERR_CANT_WRITE => 'The server could not write the uploaded file.',
-        UPLOAD_ERR_EXTENSION  => 'A PHP extension stopped the file upload.'
+        UPLOAD_ERR_EXTENSION  => 'A PHP extension stopped the file upload.',
     ];
     if ($error !== UPLOAD_ERR_OK) {
         throw new InvalidArgumentException($errors[$error] ?? 'File upload failed.');
@@ -115,21 +133,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $data = $_POST;
             $data['project_image'] = portfolioUpload('project_image', 'project');
             $newUpload = $data['project_image'];
-            $data['technologies'] = array_filter(array_map('trim', explode(',', (string) ($_POST['technologies'] ?? ''))));
+            $data['technologies'] = array_values(array_filter(array_map('trim', explode(',', (string) ($_POST['technologies'] ?? '')))));
             $repo->saveProject($email, $data, $id ?: null);
 
             $_SESSION['portfolio_notice'] = 'Project saved successfully.';
         } elseif ($action === 'delete_project' && $id) {
             $repo->deleteProject($email, $id);
-
             $_SESSION['portfolio_notice'] = 'Project deleted.';
         } elseif ($action === 'save_internal' && $id) {
             $repo->editInternalPresentation($email, $id, (string) ($_POST['title'] ?? ''), (string) ($_POST['description'] ?? ''));
-
             $_SESSION['portfolio_notice'] = 'Portfolio display updated. The original organization project was not changed.';
         } elseif ($action === 'hide_internal' && $id) {
             $repo->hideInternalProject($email, $id);
-
             $_SESSION['portfolio_notice'] = 'Organization project removed from your portfolio only.';
         } elseif ($action === 'save_certificate') {
             $data = $_POST;
@@ -137,19 +152,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $newUpload = $data['certificate_file'];
 
             $repo->saveCertificate($email, $data, $id ?: null);
-
             $_SESSION['portfolio_notice'] = 'Certificate saved successfully.';
         } elseif ($action === 'delete_certificate' && $id) {
             $repo->deleteCertificate($email, $id);
-
             $_SESSION['portfolio_notice'] = 'Certificate deleted.';
         } else {
             throw new InvalidArgumentException('Unknown action or invalid record ID.');
         }
     } catch (Throwable $exception) {
         if ($newUpload !== null) {
-            $path = __DIR__ . '/../../' . $newUpload;
-            if (is_file($path)) {
+            $path = __DIR__ . '/../../' . portfolioRelPath($newUpload);
+            if ($path !== __DIR__ . '/../../' && is_file($path)) {
                 @unlink($path);
             }
         }
@@ -171,8 +184,7 @@ $feedbacks = [];
 
 try {
     $summary = $repo->summary($email);
-    
-    // FETCH & DEDUPLICATE INTERNAL PROJECTS
+
     $rawInternal = $repo->internalProjects($email);
     $seenInt = [];
     foreach ($rawInternal as $proj) {
@@ -184,8 +196,7 @@ try {
     }
 
     $summary['projects'] += count($internalProjects);
-    
-    // FETCH & DEDUPLICATE EXTERNAL PROJECTS
+
     $rawProjects = $repo->projects($email, 1, 50);
     $seenExt = [];
     foreach ($rawProjects as $proj) {
@@ -196,7 +207,6 @@ try {
         }
     }
 
-    // FETCH & DEDUPLICATE CERTIFICATES
     $rawCerts = $repo->certificates($email);
     $seenCerts = [];
     foreach ($rawCerts as $cert) {
@@ -207,7 +217,6 @@ try {
         }
     }
 
-    // FETCH & DEDUPLICATE FEEDBACK
     $rawFb = method_exists($repo, 'feedbacks') ? $repo->feedbacks($email) : [];
     $seenFb = [];
     foreach ($rawFb as $fb) {
@@ -217,13 +226,11 @@ try {
             $feedbacks[] = $fb;
         }
     }
-
 } catch (Throwable $exception) {
     error_log('SkillBridge Portfolio database read failed: ' . $exception->getMessage());
     $databaseError = 'Portfolio data could not be loaded: ' . $exception->getMessage();
 }
 
-// Combine all projects into a unified array so we can display the first 3 and toggle the rest
 $allPortfolioProjects = [];
 foreach ($internalProjects as $proj) {
     $proj['_card_type'] = 'internal';
@@ -255,7 +262,6 @@ $extra_css = '<link rel="stylesheet" href="../../Assets/CSS/Student/portfolio.cs
 
 include __DIR__ . '/../../Includes/actor_sidebar/student_sidebar.php';
 include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
-
 ?>
 
 <main class="content portfolio-page">
@@ -275,7 +281,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
             <?php foreach (array_filter([
                 $notice ? ['message' => $notice, 'error' => false] : null,
                 $error ? ['message' => $error, 'error' => true] : null,
-                $databaseError ? ['message' => $databaseError, 'error' => true] : null
+                $databaseError ? ['message' => $databaseError, 'error' => true] : null,
             ]) as $toast): ?>
                 <div class="portfolio-toast <?= $toast['error'] ? 'is-error' : 'is-success' ?>"
                      role="<?= $toast['error'] ? 'alert' : 'status' ?>" data-timeout="<?= $toast['error'] ? 8000 : 4500 ?>">
@@ -298,11 +304,11 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
         </div>
         <div class="stat-card">
             <div class="stat-icon green"><i class="fa-solid fa-eye"></i></div>
-            <div><span>Profile Views</span><h2><?= $summary['views'] ?></h2><p>Recorded public views</p></div>
+            <div><span>Profile Views</span><h2><?= (int) ($summary['views'] ?? 0) ?></h2><p>Recorded public views</p></div>
         </div>
     </section>
 
-    <!-- ALL PROJECTS SECTION (3 Columns, Initial 3 Shown) -->
+    <!-- ALL PROJECTS SECTION -->
     <section class="portfolio-section">
         <div class="section-title"><h2>All Projects</h2></div>
         <div class="project-grid" id="portfolioProjectsGrid">
@@ -310,7 +316,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                 <?php $hiddenClass = $idx >= 3 ? 'portfolio-is-hidden extra-project-card' : ''; ?>
                 <?php if ($project['_card_type'] === 'internal'): ?>
                     <article class="project-card <?= $hiddenClass ?>">
-                        <button type="button" class="portfolio-card-open" onclick='portfolioViewProject(<?= portfolioJson($project) ?>)' aria-label="View <?= portfolioEsc($project['title']) ?> details">
+                        <button type="button" class="portfolio-card-open" onclick='portfolioViewProject(<?= portfolioJson($project + ['source' => 'internal']) ?>)' aria-label="View <?= portfolioEsc($project['title']) ?> details">
                             <div class="project-image">
                                 <div class="portfolio-empty-image"><i class="fa-solid fa-people-group"></i></div>
                             </div>
@@ -320,11 +326,11 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                                 <p class="portfolio-description-preview"><?= portfolioEsc($project['description']) ?></p>
                                 <span class="portfolio-see-more">See more <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
                                 <div class="tags">
-                                    <?php foreach ($project['technologies'] as $technology): ?>
+                                    <?php foreach ($project['technologies'] ?? [] as $technology): ?>
                                         <span><?= portfolioEsc($technology) ?></span>
                                     <?php endforeach; ?>
                                 </div>
-                                <p class="portfolio-small"><?= portfolioEsc($project['company']) ?> · <?= portfolioEsc($project['project_status']) ?></p>
+                                <p class="portfolio-small"><?= portfolioEsc($project['company'] ?? '') ?> · <?= portfolioEsc($project['project_status'] ?? '') ?></p>
                             </div>
                         </button>
                         <div class="project-links portfolio-card-actions">
@@ -343,16 +349,13 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                     </article>
                 <?php else: ?>
                     <?php
-                    $filename = basename((string) ($project['project_image'] ?? ''));
-                    $image = '';
-                    if ($filename !== '') {
-                        $image = '../../' . portfolioEsc($project['project_image']);
-                    }
+                    $relImg = portfolioRelPath($project['project_image'] ?? '');
+                    $image = $relImg !== '' ? '../../' . $relImg : '';
                     ?>
                     <article class="project-card <?= $hiddenClass ?>">
                         <button type="button" class="portfolio-card-open" onclick='portfolioViewProject(<?= portfolioJson($project + ['source' => 'external', 'id' => $project['portfolio_project_id']]) ?>)' aria-label="View <?= portfolioEsc($project['title']) ?> details">
                             <div class="project-image">
-                                <?php if ($image): ?>
+                                <?php if ($image !== ''): ?>
                                     <img src="<?= portfolioEsc($image) ?>" alt="Project cover" loading="lazy">
                                 <?php else: ?>
                                     <div class="portfolio-empty-image"><i class="fa-solid fa-folder-open"></i></div>
@@ -364,17 +367,17 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                                 <p class="portfolio-description-preview"><?= portfolioEsc($project['description']) ?></p>
                                 <span class="portfolio-see-more">See more <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
                                 <div class="tags">
-                                    <?php foreach ($project['technologies'] as $technology): ?>
+                                    <?php foreach ($project['technologies'] ?? [] as $technology): ?>
                                         <span><?= portfolioEsc($technology) ?></span>
                                     <?php endforeach; ?>
                                 </div>
-                                <p class="portfolio-small"><?= portfolioEsc($project['project_status']) ?></p>
+                                <p class="portfolio-small"><?= portfolioEsc($project['project_status'] ?? '') ?></p>
                             </div>
                         </button>
 
                         <div class="project-content portfolio-card-actions">
                             <div class="project-links">
-                                <button type="button" class="edit-btn" title="Edit project" onclick='portfolioEditProject(<?= json_encode($project, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>
+                                <button type="button" class="edit-btn" title="Edit project" onclick='portfolioEditProject(<?= portfolioJson($project) ?>)'>
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
                                 <form method="post" onsubmit="return confirm('Delete this project? The associated image will also be removed.')">
@@ -406,30 +409,28 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
         <?php endif; ?>
     </section>
 
-    <!-- LICENSES & CERTIFICATIONS SECTION (3 Columns, Initial 3 Shown) -->
+    <!-- LICENSES & CERTIFICATIONS SECTION -->
     <section class="portfolio-section">
         <div class="section-title"><h2>Licenses & Certifications</h2></div>
         <div class="certificate-grid" id="portfolioCertificatesGrid">
             <?php foreach ($certificates as $idx => $certificate): ?>
-                <?php 
+                <?php
                 $certHiddenClass = $idx >= 3 ? 'portfolio-is-hidden extra-certificate-card' : '';
-                $fileUrl = '';
-                if (!empty($certificate['certificate_file'])) {
-                    $fileUrl = '../../' . portfolioEsc($certificate['certificate_file']);
-                } 
-                $certificate['preview_url'] = $fileUrl ?: null; 
+                $relCert = portfolioRelPath($certificate['certificate_file'] ?? '');
+                $fileUrl = $relCert !== '' ? '../../' . $relCert : '';
+                $certificate['preview_url'] = $fileUrl !== '' ? $fileUrl : null;
                 ?>
                 <article class="certificate-card <?= $certHiddenClass ?>">
                     <button type="button" class="portfolio-card-open" onclick='portfolioViewCertificate(<?= portfolioJson($certificate) ?>)' aria-label="View <?= portfolioEsc($certificate['certificate_name']) ?> certificate">
                         <div class="certificate-image">
-                            <?php if ($fileUrl && str_ends_with(strtolower(parse_url($fileUrl, PHP_URL_PATH) ?? ''), '.pdf')): ?>
+                            <?php if ($fileUrl !== '' && str_ends_with(strtolower(parse_url($fileUrl, PHP_URL_PATH) ?? ''), '.pdf')): ?>
                                 <div class="certificate-pdf-thumb">
                                     <iframe src="<?= portfolioEsc($fileUrl) ?>#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH"
                                             title="Certificate first-page PDF preview"
                                             loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
                                     <span class="certificate-pdf-label"><i class="fa-solid fa-file-pdf"></i> PDF certificate</span>
                                 </div>
-                            <?php elseif ($fileUrl): ?>
+                            <?php elseif ($fileUrl !== ''): ?>
                                 <img src="<?= portfolioEsc($fileUrl) ?>" alt="Certificate preview" loading="lazy">
                             <?php else: ?>
                                 <div class="certificate-placeholder">
@@ -488,7 +489,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
         <?php endif; ?>
     </section>
 
-    <!-- REVIEWS & FEEDBACK SECTION (3 Columns, Initial 3 Shown) -->
+    <!-- SECTION -->
     <section class="portfolio-section">
         <div class="section-header-with-meta">
             <div class="section-title" style="margin-bottom:0;"><h2>Reviews & Feedback</h2></div>
@@ -521,24 +522,23 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
                     $fStars = (int) floor($ratingVal);
                     $hStar = ($ratingVal - $fStars) >= 0.5 ? 1 : 0;
                     $eStars = 5 - $fStars - $hStar;
-                    
-                    // Truncate text for brief preview card
                     $briefText = mb_strimwidth((string) ($fb['feedback_text'] ?? ''), 0, 130, '...');
+                    $relLogo = portfolioRelPath($fb['company_logo'] ?? '');
                     ?>
-                    <article class="feedback-card <?= $fbHiddenClass ?>" onclick='portfolioViewFeedback(<?= portfolioJson($fb) ?>)' style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02); cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease;" onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 10px 20px rgba(0,0,0,0.06)'" onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 4px 6px -1px rgba(0, 0, 0, 0.02)'">
+                    <article class="feedback-card <?= $fbHiddenClass ?>" onclick='portfolioViewFeedback(<?= portfolioJson($fb) ?>)' style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02); cursor: pointer;">
                         <div style="display: flex; flex-direction: column; gap: 12px;">
                             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
                                 <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
                                     <div style="width: 44px; height: 44px; border-radius: 10px; background: #0f766e; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex-shrink: 0; overflow: hidden;">
-                                        <?php if (!empty($fb['company_logo'])): ?>
-                                            <img src="../../<?= portfolioEsc($fb['company_logo']) ?>" alt="Logo" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">
+                                        <?php if ($relLogo !== ''): ?>
+                                            <img src="../../<?= portfolioEsc($relLogo) ?>" alt="Logo" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">
                                         <?php else: ?>
                                             <?= portfolioEsc($compInitials) ?>
                                         <?php endif; ?>
                                     </div>
                                     <div style="min-width: 0;">
-                                        <h3 style="margin: 0 0 2px; font-size: 16px; color: #0f172a; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="<?= portfolioEsc($compName) ?>"><?= portfolioEsc($compName) ?></h3>
-                                        <p style="margin: 0; font-size: 13px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="<?= portfolioEsc((string) ($fb['project_title'] ?? 'SkillBridge Project')) ?>"><?= portfolioEsc((string) ($fb['project_title'] ?? 'SkillBridge Project')) ?></p>
+                                        <h3 style="margin: 0 0 2px; font-size: 16px; color: #0f172a; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><?= portfolioEsc($compName) ?></h3>
+                                        <p style="margin: 0; font-size: 13px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><?= portfolioEsc((string) ($fb['project_title'] ?? 'SkillBridge Project')) ?></p>
                                     </div>
                                 </div>
                                 <div style="display: inline-flex; align-items: center; gap: 4px; background: #fffbeb; border: 1px solid #fde68a; color: #b45309; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; flex-shrink: 0;">
@@ -627,9 +627,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
             <label>Issuing Organization <span style="color:red; font-weight:bold;">*</span><input name="issuer" maxlength="150" placeholder="e.g., Google, Coursera, AWS" required></label>
             <label>Issue Date <span style="color:red; font-weight:bold;">*</span><input name="issue_date" id="certIssueDate" type="date" required></label>
             <label>Expiration Date<input name="expiration_date" id="certExpDate" type="date"></label>
-            <label>Skills Used (comma-separated)
-                <input name="skills" maxlength="1500" placeholder="Python, TensorFlow, Machine Learning">
-            </label>
+            <label>Skills Used (comma-separated)<input name="skills" maxlength="1500" placeholder="Python, TensorFlow, Machine Learning"></label>
             <label>Credential ID<input name="credential_id" maxlength="150" placeholder="e.g., AWS-12345"></label>
             <label>Credential URL<input name="credential_url" type="url" maxlength="500" placeholder="https://..."></label>
             <label>Certificate File (PDF or image)<input name="certificate_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"></label>
@@ -680,10 +678,20 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
     </form>
 </div>
 
+<!-- Feedback View Modal -->
+<div class="modal" id="feedbackViewModal" role="dialog" aria-modal="true" aria-labelledby="feedbackViewTitle">
+    <div class="modal-box portfolio-detail" style="max-width: 600px;">
+        <div class="modal-header">
+            <h2 id="feedbackViewTitle">Organization Feedback</h2>
+            <button class="close" type="button" onclick="portfolioClose('feedbackViewModal')">×</button>
+        </div>
+        <div class="modal-content" id="feedbackViewContent"></div>
+    </div>
+</div>
+
 <script>
-// --- Validation Helpers ---
 const PORTFOLIO_HAS_LETTERS = /[A-Za-z]/;
-const PORTFOLIO_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const PORTFOLIO_MAX_BYTES = 5 * 1024 * 1024;
 
 function failPortfolioField(el, message) {
     if (!el) return false;
@@ -710,9 +718,7 @@ function validatePortfolioTagsInput(el, label, required) {
     if (!el) return true;
     const raw = (el.value || '').trim();
     if (!raw) {
-        if (required) {
-            return failPortfolioField(el, `Please enter at least one ${label.toLowerCase()}.`);
-        }
+        if (required) return failPortfolioField(el, `Please enter at least one ${label.toLowerCase()}.`);
         el.setCustomValidity('');
         return true;
     }
@@ -765,12 +771,17 @@ function validatePortfolioFileInput(el, allowedExts, label) {
     return true;
 }
 
+function safeRelAssetUrl(path) {
+    const clean = String(path || '').trim().replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!clean || clean.includes('..')) return '';
+    return '../../' + clean;
+}
+
 document.querySelectorAll('.modal input, .modal textarea, .modal select').forEach(el => {
     el.addEventListener('input', () => el.setCustomValidity(''));
     el.addEventListener('change', () => el.setCustomValidity(''));
 });
 
-// --- Dynamic Date & Field Rules for Projects ---
 const pForm = document.getElementById('projectForm');
 const pStatus = document.getElementById('projectStatusSelect');
 const pStart = document.getElementById('projectStartDate');
@@ -779,7 +790,6 @@ const pEndLabel = document.getElementById('projectEndDateLabel');
 
 function updateProjectDateRules() {
     if (!pStatus || !pStart || !pEnd) return;
-    
     if (pStatus.value === 'Completed') {
         pStart.required = true;
         pEnd.required = true;
@@ -797,9 +807,7 @@ if (pStart) {
     pStart.addEventListener('change', function() {
         if (this.value) {
             pEnd.min = this.value;
-            if (pEnd.value && pEnd.value < this.value) {
-                pEnd.value = '';
-            }
+            if (pEnd.value && pEnd.value < this.value) pEnd.value = '';
         } else {
             pEnd.min = '';
         }
@@ -830,13 +838,11 @@ if (pForm) {
             if (pEnd.value < pStart.value) {
                 failPortfolioField(pEnd, 'The End Date cannot be earlier than the Start Date.');
                 e.preventDefault();
-                return;
             }
         }
     });
 }
 
-// --- Dynamic Date & Field Rules for Certificates ---
 const cForm = document.getElementById('certificateForm');
 const cIssue = document.getElementById('certIssueDate');
 const cExp = document.getElementById('certExpDate');
@@ -845,9 +851,7 @@ if (cIssue && cExp) {
     cIssue.addEventListener('change', function() {
         if (this.value) {
             cExp.min = this.value;
-            if (cExp.value && cExp.value < this.value) {
-                cExp.value = '';
-            }
+            if (cExp.value && cExp.value < this.value) cExp.value = '';
         } else {
             cExp.min = '';
         }
@@ -885,12 +889,10 @@ if (cForm) {
         if (!validatePortfolioUrlInput(cForm.elements.credential_url, 'Credential URL') ||
             !validatePortfolioFileInput(cForm.elements.certificate_file, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], 'Certificate File')) {
             e.preventDefault();
-            return;
         }
     });
 }
 
-// --- Validation for Internal Project Display Modal ---
 const iForm = document.getElementById('internalEditForm');
 if (iForm) {
     iForm.addEventListener('submit', function(e) {
@@ -900,7 +902,6 @@ if (iForm) {
         }
     });
 }
-// ----------------------------------------
 
 function togglePortfolioSection(cardClass, btnId, expandText, collapseText) {
     const cards = document.querySelectorAll('.' + cardClass);
@@ -912,8 +913,6 @@ function togglePortfolioSection(cardClass, btnId, expandText, collapseText) {
         ? `<span>${collapseText}</span> <i class="fa-solid fa-arrow-up"></i>`
         : `<span>${expandText}</span> <i class="fa-solid fa-arrow-down"></i>`;
 }
-
-function portfolioText(value) { return document.createTextNode(String(value ?? '')); }
 
 function portfolioDetailRow(label, value) {
     const row = document.createElement('div');
@@ -986,35 +985,22 @@ function portfolioViewProject(project) {
     }
 
     if (isInternal) {
-        const viewLink = project.team_id ? 'view_team.php?id=' + project.team_id : 'view_project.php?id=' + project.organization_project_id;
-        
+        const viewLink = project.team_id ? 'view_team.php?id=' + Number(project.team_id) : 'view_project.php?id=' + Number(project.organization_project_id || 0);
         const internalBtn = document.createElement('a');
         internalBtn.className = 'btn-project';
-        internalBtn.style.display = 'inline-flex';
-        internalBtn.style.alignItems = 'center';
-        internalBtn.style.justifyContent = 'center';
-        internalBtn.style.gap = '8px';
-        internalBtn.style.marginTop = '20px';
-        internalBtn.style.padding = '12px 25px';
-        internalBtn.style.backgroundColor = '#ff8a00';
-        internalBtn.style.color = '#ffffff';
-        internalBtn.style.borderRadius = '8px';
-        internalBtn.style.fontWeight = '600';
-        internalBtn.style.fontSize = '14px';
-        internalBtn.style.textDecoration = 'none';
+        internalBtn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:20px;padding:12px 25px;background:#ff8a00;color:#fff;border-radius:8px;font-weight:600;font-size:14px;text-decoration:none;';
         internalBtn.href = viewLink;
         internalBtn.innerHTML = '<i class="fa-solid fa-eye"></i> View Project';
         area.append(internalBtn);
-        
+
         const note = document.createElement('p');
         note.className = 'portfolio-detail-note';
         note.textContent = 'This is an organization-managed project. Your edits affect only how it appears in your portfolio.';
         area.append(note);
     }
-    
+
     document.getElementById('projectViewTitle').textContent = project.title || 'Project details';
-    const modal = document.getElementById('projectViewModal');
-    modal.style.display = 'flex';
+    document.getElementById('projectViewModal').style.display = 'flex';
     area.scrollTop = 0;
 }
 
@@ -1022,7 +1008,7 @@ function portfolioEditInternal(project) {
     const modal = document.getElementById('internalEditModal');
     const form = modal.querySelector('form');
     form.querySelectorAll('input, textarea').forEach(el => el.setCustomValidity(''));
-    form.elements.id.value = project.id;
+    form.elements.id.value = project.student_project_id ?? project.id ?? '';
     form.elements.title.value = project.title || '';
     form.elements.description.value = project.description || '';
     modal.style.display = 'flex';
@@ -1036,15 +1022,9 @@ function portfolioViewCertificate(certificate) {
     details.className = 'portfolio-certificate-details';
     details.append(portfolioDetailRow('Issued by', certificate.issuer));
     details.append(portfolioDetailRow('Issue date', certificate.issue_date));
-    if (certificate.expiration_date) {
-        details.append(portfolioDetailRow('Expires', certificate.expiration_date));
-    }
-    if (certificate.credential_id) {
-        details.append(portfolioDetailRow('Credential ID', certificate.credential_id));
-    }
-    if (certificate.skills?.length) {
-        details.append(portfolioDetailRow('Skills used', certificate.skills.join(', ')));
-    }
+    if (certificate.expiration_date) details.append(portfolioDetailRow('Expires', certificate.expiration_date));
+    if (certificate.credential_id) details.append(portfolioDetailRow('Credential ID', certificate.credential_id));
+    if (certificate.skills?.length) details.append(portfolioDetailRow('Skills used', certificate.skills.join(', ')));
     area.append(details);
 
     const actions = document.createElement('div');
@@ -1093,7 +1073,6 @@ function portfolioViewCertificate(certificate) {
             preview.append(img);
         }
         area.append(preview);
-        addCertificateLink(url, isPdf ? 'Open full PDF' : 'Open full image', 'fa-arrow-up-right-from-square', true);
     } else {
         const missing = document.createElement('p');
         missing.className = 'portfolio-preview-notice';
@@ -1103,8 +1082,7 @@ function portfolioViewCertificate(certificate) {
 
     if (actions.childElementCount) area.append(actions);
     document.getElementById('certificateViewTitle').textContent = certificate.certificate_name || 'Certificate details';
-    const modal = document.getElementById('certificateViewModal');
-    modal.style.display = 'flex';
+    document.getElementById('certificateViewModal').style.display = 'flex';
     area.scrollTop = 0;
 }
 
@@ -1116,13 +1094,9 @@ function portfolioOpen(id) {
     modal.querySelector('[name="id"]').value = '';
     modal.querySelector('h2').textContent = id === 'projectModal' ? 'Add Project' : 'Add Certificate';
     modal.style.display = 'flex';
-    
-    if (id === 'projectModal') {
-        updateProjectDateRules();
-    }
-    if (id === 'certificateModal' && cExp) {
-        cExp.min = '';
-    }
+
+    if (id === 'projectModal') updateProjectDateRules();
+    if (id === 'certificateModal' && cExp) cExp.min = '';
 }
 
 function portfolioClose(id) {
@@ -1135,18 +1109,12 @@ function portfolioEditProject(project) {
     modal.querySelector('h2').textContent = 'Edit Project';
     const form = modal.querySelector('form');
     for (const name of ['title', 'description', 'repository_url', 'project_status', 'start_date', 'end_date']) {
-        if (form.elements[name]) {
-            form.elements[name].value = project[name] || '';
-        }
+        if (form.elements[name]) form.elements[name].value = project[name] || '';
     }
     form.elements.id.value = project.portfolio_project_id;
     form.elements.technologies.value = (project.technologies || []).join(', ');
-    
     updateProjectDateRules();
-    
-    if (project.start_date) {
-        document.getElementById('projectEndDate').min = project.start_date;
-    }
+    if (project.start_date) document.getElementById('projectEndDate').min = project.start_date;
 }
 
 function portfolioEditCertificate(certificate) {
@@ -1159,9 +1127,7 @@ function portfolioEditCertificate(certificate) {
     }
     form.elements.skills.value = (certificate.skills || []).join(', ');
     form.elements.id.value = certificate.certificate_id;
-    if (certificate.issue_date && cExp) {
-        cExp.min = certificate.issue_date;
-    }
+    if (certificate.issue_date && cExp) cExp.min = certificate.issue_date;
 }
 
 function portfolioViewFeedback(fb) {
@@ -1171,18 +1137,15 @@ function portfolioViewFeedback(fb) {
     const info = document.createElement('div');
     info.className = 'portfolio-detail-info';
     info.style.marginBottom = '20px';
-    
-    if (fb.company_logo) {
+
+    const logoSrc = safeRelAssetUrl(fb.company_logo);
+    if (logoSrc) {
         const logoImg = document.createElement('img');
-        logoImg.src = '../../' + fb.company_logo;
-        logoImg.style.width = '60px';
-        logoImg.style.height = '60px';
-        logoImg.style.borderRadius = '8px';
-        logoImg.style.objectFit = 'cover';
-        logoImg.style.marginBottom = '10px';
+        logoImg.src = logoSrc;
+        logoImg.style.cssText = 'width:60px;height:60px;border-radius:8px;object-fit:cover;margin-bottom:10px;';
         area.append(logoImg);
     }
-    
+
     info.append(portfolioDetailRow('Organization', fb.company));
     info.append(portfolioDetailRow('Project', fb.project_title));
     info.append(portfolioDetailRow('Role', fb.role || 'Team Member'));
@@ -1195,24 +1158,15 @@ function portfolioViewFeedback(fb) {
     const heading = document.createElement('h3');
     heading.className = 'portfolio-detail-heading';
     heading.textContent = 'Written feedback';
-    
+
     const text = document.createElement('blockquote');
-    text.style.margin = '0';
-    text.style.color = '#334155';
-    text.style.fontSize = '15px';
-    text.style.lineHeight = '1.7';
-    text.style.background = '#f8fafc';
-    text.style.padding = '18px';
-    text.style.borderRadius = '10px';
-    text.style.borderLeft = '4px solid #ff8a00';
-    text.style.fontStyle = 'italic';
+    text.style.cssText = 'margin:0;color:#334155;font-size:15px;line-height:1.7;background:#f8fafc;padding:18px;border-radius:10px;border-left:4px solid #ff8a00;font-style:italic;';
     text.textContent = '"' + (fb.feedback_text || '') + '"';
 
     area.append(heading, text);
 
     document.getElementById('feedbackViewTitle').textContent = 'Feedback from ' + (fb.company || 'Organization');
-    const modal = document.getElementById('feedbackViewModal');
-    modal.style.display = 'flex';
+    document.getElementById('feedbackViewModal').style.display = 'flex';
     area.scrollTop = 0;
 }
 
@@ -1239,16 +1193,5 @@ document.addEventListener('keydown', event => {
     if (event.key === 'Escape') document.querySelectorAll('.modal').forEach(modal => modal.style.display = 'none');
 });
 </script>
-
-<!-- Feedback View Modal -->
-<div class="modal" id="feedbackViewModal" role="dialog" aria-modal="true" aria-labelledby="feedbackViewTitle">
-    <div class="modal-box portfolio-detail" style="max-width: 600px;">
-        <div class="modal-header">
-            <h2 id="feedbackViewTitle">Organization Feedback</h2>
-            <button class="close" type="button" onclick="portfolioClose('feedbackViewModal')">×</button>
-        </div>
-        <div class="modal-content" id="feedbackViewContent"></div>
-    </div>
-</div>
 
 <?php include __DIR__ . '/../../Includes/actor_layout/actor_footer.php'; ?>
