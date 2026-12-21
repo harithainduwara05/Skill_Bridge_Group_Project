@@ -219,7 +219,7 @@ class StudentManager
              LEFT JOIN company AS c ON c.Email = i.company_email
              LEFT JOIN internship_industries AS ind ON ind.industry_id = i.industry_id
              WHERE (i.deadline_date IS NULL OR i.deadline_date >= CURDATE())
-               AND LOWER(COALESCE(i.status, 'active')) NOT IN ('suspended', 'terminated', 'expired', 'revoked')
+               AND LOWER(COALESCE(i.status, 'active')) NOT IN ('closed', 'expired', 'revoked', 'suspended', 'terminated')
              ORDER BY i.id DESC LIMIT ?",
             'i',
             [$limit]

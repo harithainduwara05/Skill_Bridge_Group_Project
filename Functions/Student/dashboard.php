@@ -44,7 +44,7 @@
 
     // Internships
     if (canApplyInternship($email)) {
-        $internships = $studentManager->getRecommendedInternships();
+        $internships = $studentManager->getRecommendedInternships(2);
     } else {
         $internships = [];
     }
@@ -196,8 +196,8 @@
                     </div>
                 </div>
                 <?php } ?>
-            </div>  
-        </div>  
+            </div>
+        </div>
 
         <!-- UPDATES -->
         <div class="box updates-box">
@@ -243,7 +243,7 @@
                 </div>
             </div>
         <?php } ?>
-        </div> 
+        </div>
     </div>
 
     <!-- Bottom Section -->
@@ -259,7 +259,7 @@
                 $isCompleted = strtolower($project['status'] ?? '') === 'completed';
                 $teamId = (int)($project['team_id'] ?? 0);
                 $projectId = (int)($project['id'] ?? 0);
-                
+
                 if ($teamId > 0) {
                     $viewLink = "view_team.php?id={$teamId}";
                 } else {
@@ -310,17 +310,24 @@
         <?php if (canApplyInternship($email)) { ?>
         <div class="recommended-box">
             <h2>Recommended For You</h2>
-            <?php foreach ($internships as $internship) { ?>
-            <div class="intern-card">
-                <div class="intern-title">
-                    <h3><?php echo htmlspecialchars($internship['title']); ?></h3>
-                    <span>Closes in 2d</span>
+            <?php if (!empty($internships)): ?>
+                <?php foreach ($internships as $internship) { ?>
+                <div class="intern-card">
+                    <div class="intern-title">
+                        <h3><?php echo htmlspecialchars($internship['title']); ?></h3>
+                        <span><?php echo htmlspecialchars($internship['deadline'] ?? 'Open'); ?></span>
+                    </div>
+                    <p><?php echo htmlspecialchars($internship['company']); ?></p>
+                    <p><?php echo htmlspecialchars($internship['tech_tags']); ?></p>
+                    <a href="view_internship.php?id=<?= (int)$internship['id'] ?>" class="apply-btn">View Details</a>
                 </div>
-                <p><?php echo htmlspecialchars($internship['company']); ?></p>
-                <p><?php echo htmlspecialchars($internship['tech_tags']); ?></p>
-                <a href="view_internship.php?id=<?= (int)$internship['id'] ?>" class="apply-btn">View Details</a>
-            </div>
-            <?php } ?>
+                <?php } ?>
+            <?php else: ?>
+                <div class="rec-empty">
+                    <p>No active latest internships right now.</p>
+                    <a href="internships.php" class="apply-btn">Browse Internships</a>
+                </div>
+            <?php endif; ?>
         </div>
         <?php } ?>
     </div>
