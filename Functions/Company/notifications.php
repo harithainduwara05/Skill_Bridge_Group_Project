@@ -110,6 +110,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         echo json_encode(['ok' => true, 'counts' => $companyNotificationManager->getCompanyNotificationCounts($companyNotificationEmail)]);
     } catch (Throwable $exception) {
+        error_log('Company notification action failed: ' . $exception->getMessage());
         http_response_code(500);
         echo json_encode(['ok' => false, 'message' => 'Your notification change could not be saved. Please try again.']);
     }
@@ -132,6 +133,7 @@ if (($_GET['ajax'] ?? '') === 'list') {
         }, $page['items']);
         echo json_encode(['ok' => true, 'items' => $items, 'total' => $page['total'], 'counts' => $companyNotificationManager->getCompanyNotificationCounts($companyNotificationEmail)]);
     } catch (Throwable $exception) {
+        error_log('Company notification list load failed: ' . $exception->getMessage());
         http_response_code(500);
         echo json_encode(['ok' => false, 'message' => 'Notifications could not be loaded. Please try again.']);
     }
@@ -144,6 +146,7 @@ try {
     $companyNotificationPage = $companyNotificationManager->getCompanyNotificationsPage($companyNotificationEmail, 'all', 'all', '', $companyNotificationPageSize, 0);
     $companyNotificationReminders = $companyNotificationManager->getCompanyNotificationReminders($companyNotificationEmail);
 } catch (Throwable $exception) {
+    error_log('Company notification page load failed: ' . $exception->getMessage());
     $companyNotificationCounts = ['total' => 0, 'unread' => 0, 'read' => 0];
     $companyNotificationPage = ['items' => [], 'total' => 0];
     $companyNotificationReminders = ['interviews' => [], 'deadlines' => []];
@@ -159,13 +162,13 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
 <main class="content company-notifications-page">
     <section class="notifications-hero">
         <div><p class="notifications-eyebrow">RECRUITMENT UPDATES</p><h1>Notifications</h1><p>Stay on top of applications, interviews, and internship updates.</p></div>
-        <button type="button" class="mark-all-button" id="markAllNotifications" <?= $companyNotificationCounts['unread'] === 0 ? 'disabled' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">done_all</span>Mark all as read</button>
+        <button type="button" class="mark-all-button" id="markAllNotifications" <?= $companyNotificationLoadError !== '' || $companyNotificationCounts['unread'] === 0 ? 'disabled' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">done_all</span>Mark all as read</button>
     </section>
 
     <section class="notification-summary" aria-label="Notification totals">
-        <article class="summary-card summary-total"><span class="summary-icon material-symbols-outlined" aria-hidden="true">notifications</span><div><span>Total notifications</span><strong id="totalNotificationCount"><?= $companyNotificationCounts['total'] ?></strong></div></article>
-        <article class="summary-card summary-unread"><span class="summary-icon material-symbols-outlined" aria-hidden="true">mark_email_unread</span><div><span>Unread</span><strong id="unreadNotificationCount"><?= $companyNotificationCounts['unread'] ?></strong></div></article>
-        <article class="summary-card summary-read"><span class="summary-icon material-symbols-outlined" aria-hidden="true">drafts</span><div><span>Read</span><strong id="readNotificationCount"><?= $companyNotificationCounts['read'] ?></strong></div></article>
+        <article class="summary-card summary-total"><span class="summary-icon material-symbols-outlined" aria-hidden="true">notifications</span><div><span>Total notifications</span><strong id="totalNotificationCount"><?= $companyNotificationLoadError !== '' ? '—' : $companyNotificationCounts['total'] ?></strong></div></article>
+        <article class="summary-card summary-unread"><span class="summary-icon material-symbols-outlined" aria-hidden="true">mark_email_unread</span><div><span>Unread</span><strong id="unreadNotificationCount"><?= $companyNotificationLoadError !== '' ? '—' : $companyNotificationCounts['unread'] ?></strong></div></article>
+        <article class="summary-card summary-read"><span class="summary-icon material-symbols-outlined" aria-hidden="true">drafts</span><div><span>Read</span><strong id="readNotificationCount"><?= $companyNotificationLoadError !== '' ? '—' : $companyNotificationCounts['read'] ?></strong></div></article>
     </section>
 
     <?php if ($companyNotificationLoadError !== ''): ?><div class="notifications-load-error" role="alert"><?= htmlspecialchars($companyNotificationLoadError, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
@@ -182,7 +185,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
         </div>
         <div class="notification-list" id="notificationList" aria-live="polite" data-initial-count="<?= count($companyNotificationPage['items']) ?>" data-total="<?= (int) $companyNotificationPage['total'] ?>">
             <?php foreach ($companyNotificationPage['items'] as $companyNotificationItem) companyNotificationCard($companyNotificationItem, $companyNotificationBaseUrl); ?>
-            <div class="notification-empty" id="notificationEmpty" <?= count($companyNotificationPage['items']) > 0 ? 'hidden' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">notifications_off</span><h3><?= $companyNotificationCounts['total'] === 0 ? 'No notifications yet' : 'No notifications found' ?></h3><p><?= $companyNotificationCounts['total'] === 0 ? 'New company updates will appear here when they happen.' : 'There are no notifications matching your search and filters.' ?></p></div>
+            <div class="notification-empty" id="notificationEmpty" <?= count($companyNotificationPage['items']) > 0 ? 'hidden' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">notifications_off</span><h3><?= $companyNotificationLoadError !== '' ? 'Notifications unavailable' : ($companyNotificationCounts['total'] === 0 ? 'No notifications yet' : 'No notifications found') ?></h3><p><?= $companyNotificationLoadError !== '' ? htmlspecialchars($companyNotificationLoadError, ENT_QUOTES, 'UTF-8') : ($companyNotificationCounts['total'] === 0 ? 'New company updates will appear here when they happen.' : 'There are no notifications matching your search and filters.') ?></p></div>
         </div>
         <button type="button" class="load-more-button" id="loadMoreNotifications" <?= $companyNotificationPage['total'] <= count($companyNotificationPage['items']) ? 'hidden' : '' ?>>Load more notifications</button>
     </section>
@@ -190,7 +193,7 @@ include __DIR__ . '/../../Includes/actor_layout/actor_header.php';
     <section class="upcoming-reminders" aria-labelledby="upcomingRemindersTitle">
         <div class="reminders-heading"><div><p class="notifications-eyebrow">BASED ON YOUR CURRENT RECORDS</p><h2 id="upcomingRemindersTitle">Recruitment Reminders</h2></div></div>
         <?php $companyReminderCount = count($companyNotificationReminders['interviews']) + count($companyNotificationReminders['deadlines']); ?>
-        <?php if ($companyReminderCount === 0): ?><div class="reminders-empty"><span class="material-symbols-outlined" aria-hidden="true">event_available</span><p>No upcoming interviews or near-term internship deadlines.</p></div><?php else: ?>
+        <?php if ($companyNotificationLoadError !== ''): ?><div class="reminders-empty"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><p>Recruitment reminders are unavailable until notification data can be loaded.</p></div><?php elseif ($companyReminderCount === 0): ?><div class="reminders-empty"><span class="material-symbols-outlined" aria-hidden="true">event_available</span><p>No upcoming interviews or near-term internship deadlines.</p></div><?php else: ?>
             <div class="reminder-grid">
                 <?php foreach ($companyNotificationReminders['interviews'] as $companyInterviewReminder): ?>
                     <?php $companyInterviewDate = strtotime((string) ($companyInterviewReminder['interview_date'] ?? '')); $companyInterviewLink = trim((string) ($companyInterviewReminder['interview_link'] ?? '')); $companyInterviewUrl = filter_var($companyInterviewLink, FILTER_VALIDATE_URL) && in_array(strtolower((string) parse_url($companyInterviewLink, PHP_URL_SCHEME)), ['https', 'http'], true) && parse_url($companyInterviewLink, PHP_URL_HOST) ? $companyInterviewLink : ''; $companyIsOnlineInterview = stripos((string) ($companyInterviewReminder['interview_type'] ?? ''), 'video') !== false; ?>

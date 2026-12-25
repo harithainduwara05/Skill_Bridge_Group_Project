@@ -2121,7 +2121,7 @@ class CompanyManager
 
     /** Recruitment analytics for the signed-in company. Application metrics
      * use applied_date as the cohort date; hire dates are not inferred. */
-    public function getCompanyRecruitmentReport($companyEmail, $period = '30', $customStart = '', $customEnd = '')
+    public function getCompanyRecruitmentReport($companyEmail, $period = 'all', $customStart = '', $customEnd = '')
     {
         $companyEmail = trim((string) $companyEmail);
         if ($companyEmail === '') {
@@ -2160,20 +2160,21 @@ class CompanyManager
         $statusColumn = $this->columnExists('internships', 'status');
         $vacanciesColumn = $this->columnExists('internships', 'vacancies');
         $deadlineColumn = $this->columnExists('internships', 'deadline_date') ? 'deadline_date' : ($this->columnExists('internships', 'deadline') ? 'deadline' : '');
+        $moderation = $this->internshipModerationQueryParts();
         $hasInterviewTable = $this->tableExists('internship_interviews');
         $hireDateColumn = $hasInterviewTable && $this->columnExists('internship_interviews', 'hire_start_date');
         $ownerJoin = $normalized ? '' : ' INNER JOIN company c ON TRIM(c.Name) = TRIM(i.company) ';
         $ownerWhere = $normalized ? 'TRIM(i.company_email) = TRIM(?)' : 'TRIM(c.Email) = TRIM(?)';
         $statusSelect = $statusColumn ? "COALESCE(i.status, '')" : "''";
+        $moderationStatusSelect = $moderation['moderation_status'];
         $vacanciesSelect = $vacanciesColumn ? 'COALESCE(i.vacancies, 0)' : '0';
         $interviewJoin = $hasInterviewTable ? ' LEFT JOIN internship_interviews iv ON iv.application_id = ia.application_id ' : '';
-        $hireSelect = $hireDateColumn ? 'iv.hire_start_date' : "''";
-        $interviewIdSelect = $hasInterviewTable ? 'iv.interview_id' : 'NULL';
 
         $deadlineSelect = $deadlineColumn !== '' ? 'i.' . $deadlineColumn : 'NULL';
         $internshipSql = "SELECT i.id, i.title, {$statusSelect} AS internship_status,
+                                 {$moderationStatusSelect} AS moderation_status,
                                  {$vacanciesSelect} AS vacancies, {$deadlineSelect} AS internship_deadline
-                          FROM internships i {$ownerJoin}
+                          FROM internships i {$ownerJoin} {$moderation['join']}
                           WHERE {$ownerWhere}
                           ORDER BY i.title ASC";
         $internshipStmt = $this->conn->prepare($internshipSql);
@@ -2192,12 +2193,32 @@ class CompanyManager
         $activeInternships = 0;
         foreach ($internships as $internship) {
             $storedStatus = strtolower(trim((string) $internship['internship_status']));
+            $moderationStatus = strtolower(trim((string) $internship['moderation_status']));
             $deadline = trim((string) $internship['internship_deadline']);
             $deadlineTimestamp = $deadline !== '' ? strtotime($deadline) : false;
-            $deadlineActive = $deadlineTimestamp !== false && date('Y-m-d', $deadlineTimestamp) >= $today->format('Y-m-d');
-            $isActive = in_array($storedStatus, ['active', 'closed', 'suspended', 'terminated'], true)
-                ? ($storedStatus === 'active' && $deadlineActive)
-                : $deadlineActive;
+            $deadlineExpired = $deadlineTimestamp !== false && date('Y-m-d', $deadlineTimestamp) < $today->format('Y-m-d');
+            $deadlineActive = $deadlineColumn !== '' && $deadlineTimestamp !== false && !$deadlineExpired;
+            $deadlineNotExpired = $deadlineColumn === '' || $deadline === '' || $deadlineTimestamp === false || !$deadlineExpired;
+            $terminalStatuses = ['suspended', 'terminated'];
+            $isActive = false;
+            if ($moderationStatus === 'revoked' || $storedStatus === 'revoked') {
+                $effectiveStatus = 'revoked';
+            } elseif (in_array($moderationStatus, $terminalStatuses, true)) {
+                $effectiveStatus = $moderationStatus;
+            } elseif ($moderationStatus === 'active' && in_array($storedStatus, $terminalStatuses, true)) {
+                $effectiveStatus = $deadlineExpired ? 'expired' : 'active';
+                $isActive = $deadlineNotExpired;
+            } elseif ($storedStatus === 'active') {
+                $effectiveStatus = $deadlineExpired ? 'expired' : 'active';
+                $isActive = $deadlineNotExpired;
+            } elseif (in_array($storedStatus, array_merge(['closed'], $terminalStatuses), true)) {
+                $effectiveStatus = $storedStatus;
+            } elseif ($deadlineTimestamp !== false) {
+                $effectiveStatus = $deadlineExpired ? 'expired' : 'active';
+                $isActive = $deadlineActive;
+            } else {
+                $effectiveStatus = 'closed';
+            }
             if ($isActive) {
                 $activeInternships++;
             }
@@ -2205,14 +2226,13 @@ class CompanyManager
             $byInternship[$id] = [
                 'internship_id' => $id,
                 'title' => $internship['title'],
-                'status' => $isActive ? 'Active' : (in_array($storedStatus, ['suspended', 'terminated'], true) ? ucfirst($storedStatus) : 'Closed'),
+                'status' => in_array($effectiveStatus, ['terminated', 'revoked'], true) ? 'Revoked' : ucfirst($effectiveStatus),
                 'vacancies' => (int) $internship['vacancies'],
                 'total' => 0,
-                'pending' => 0,
+                'applied' => 0,
                 'interviewing' => 0,
                 'hired' => 0,
-                'disqualified' => 0,
-                'unmatched' => 0
+                'disqualified' => 0
             ];
         }
 
@@ -2242,37 +2262,32 @@ class CompanyManager
             ? "(iv.interview_id IS NOT NULL AND iv.interview_date IS NOT NULL AND CAST(iv.interview_date AS CHAR) <> '0000-00-00' AND TRIM(COALESCE(iv.interview_time, '')) <> '' AND TRIM(COALESCE(iv.interview_type, '')) <> '' AND {$appStatus} IN ('accepted', 'shortlisted', 'interviewing', 'interview scheduled'))"
             : '0 = 1';
         $interviewingCondition = "({$interviewStatusCondition} AND NOT {$hiredCondition} AND NOT {$rejectedCondition})";
-        $pendingStatusCondition = "{$appStatus} IN ('pending', 'applied', 'shortlisted', 'under review', 'under_review', 'accepted', 'interviewing', 'interview scheduled')";
-        $pendingCondition = "({$pendingStatusCondition} AND NOT {$hiredCondition} AND NOT {$rejectedCondition} AND NOT {$interviewingCondition})";
         $categorySelect = "COUNT(ia.application_id) AS total_count,
-                           SUM(CASE WHEN {$pendingCondition} THEN 1 ELSE 0 END) AS pending_count,
+                           SUM(CASE WHEN (NOT {$hiredCondition} AND NOT {$rejectedCondition} AND NOT {$interviewingCondition}) THEN 1 ELSE 0 END) AS applied_count,
                            SUM(CASE WHEN {$interviewingCondition} THEN 1 ELSE 0 END) AS interviewing_count,
                            SUM(CASE WHEN {$hiredCondition} THEN 1 ELSE 0 END) AS hired_count,
                            SUM(CASE WHEN ({$rejectedCondition} AND NOT {$hiredCondition}) THEN 1 ELSE 0 END) AS disqualified_count";
         $groupedSql = "SELECT ia.internship_id, {$categorySelect} {$reportBase} {$reportWhere} GROUP BY ia.internship_id";
         $groupedRows = $loadReportRows($groupedSql);
-        $summary = ['total' => 0, 'pending' => 0, 'interviewing' => 0, 'hired' => 0, 'disqualified' => 0, 'unmatched' => 0];
+        $summary = ['total' => 0, 'applied' => 0, 'interviewing' => 0, 'hired' => 0, 'disqualified' => 0];
         foreach ($groupedRows as $row) {
             $internshipId = (int) $row['internship_id'];
             $total = (int) $row['total_count'];
-            $pending = (int) $row['pending_count'];
+            $applied = (int) $row['applied_count'];
             $interviewing = (int) $row['interviewing_count'];
             $hired = (int) $row['hired_count'];
             $disqualified = (int) $row['disqualified_count'];
-            $unmatched = max(0, $total - $pending - $interviewing - $hired - $disqualified);
             $summary['total'] += $total;
-            $summary['pending'] += $pending;
+            $summary['applied'] += $applied;
             $summary['interviewing'] += $interviewing;
             $summary['hired'] += $hired;
             $summary['disqualified'] += $disqualified;
-            $summary['unmatched'] += $unmatched;
             if (isset($byInternship[$internshipId])) {
                 $byInternship[$internshipId]['total'] = $total;
-                $byInternship[$internshipId]['pending'] = $pending;
+                $byInternship[$internshipId]['applied'] = $applied;
                 $byInternship[$internshipId]['interviewing'] = $interviewing;
                 $byInternship[$internshipId]['hired'] = $hired;
                 $byInternship[$internshipId]['disqualified'] = $disqualified;
-                $byInternship[$internshipId]['unmatched'] = $unmatched;
             }
         }
 
