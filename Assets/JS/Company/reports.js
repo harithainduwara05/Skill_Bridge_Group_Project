@@ -171,5 +171,12 @@ document.addEventListener("DOMContentLoaded", function () {
     renderTable();
 
     var pdfButton = document.getElementById("exportPdfBtn");
-    if (pdfButton) pdfButton.addEventListener("click", function () { window.print(); });
+    if (pdfButton) {
+        window.addEventListener("beforeprint", function () {
+            var printableRows = visibleRows();
+            rows.forEach(function (row) { row.hidden = printableRows.indexOf(row) === -1; });
+        });
+        window.addEventListener("afterprint", renderTable);
+        pdfButton.addEventListener("click", function () { window.print(); });
+    }
 });
